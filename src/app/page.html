@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PLC ladder simulator</title>
+<style>
+/* STYLE */
+</style>
+</head>
+<body data-view="program">
+<header class="top">
+  <div class="brand"><svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><path d="M3 3v22M25 3v22M3 14h6M12 14h4M19 14h6M9.5 8v12M13 8v12"/></svg><input id="projectName" aria-label="Project name" maxlength="80" spellcheck="false"></div>
+  <div class="group">
+    <select id="examples" aria-label="Open an example"></select>
+    <button id="new">New</button>
+    <button id="open">Open</button>
+    <button id="save">Save</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </div>
+  <div class="group">
+    <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
+  </div>
+  <div class="group push">
+    <span id="sync" class="sync"></span>
+    <button id="load" class="primary">Load and run</button>
+    <button id="theme" title="Light or dark" aria-label="Light or dark">◐</button>
+  </div>
+</header>
+<nav class="views" aria-label="Views">
+  <button data-show="project">Project</button><button data-show="program">Program</button><button data-show="controller">Controller</button>
+</nav>
+<main>
+  <aside class="left" aria-label="Project and instructions">
+    <section><h2>Blocks</h2><div id="blocks"></div></section>
+    <section class="grow"><h2>Instructions</h2><div id="palette"></div></section>
+  </aside>
+  <section class="centre" aria-label="Program">
+    <div class="tools" id="tools"></div>
+    <div id="editor" class="editor" tabindex="0" aria-label="Ladder editor"></div>
+    <section class="dock" id="dock">
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <div class="panel" id="panel" role="tabpanel"></div>
+    </section>
+  </section>
+  <aside class="right" aria-label="Controller" id="controller"></aside>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+/* CODE */
+</script>
+</body>
+</html>

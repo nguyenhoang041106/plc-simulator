@@ -4,7 +4,7 @@
 // series. With from === to it is a caret between two elements.
 
 import { INSTRUCTIONS } from '../core/instructions.js';
-import { MEMBERS, checkTagName, nextFreeAddress, parseAddress } from '../core/operand.js';
+import { MEMBERS, addressText, checkTagName, nextFreeAddress, parseAddress } from '../core/operand.js';
 import {
   addBranch, addOutputBranch, addParallel, allItems, copyOf, findSeries, insertItem, isGroup,
   itemsOf, locate, nextInstanceName, removeBranch, removeItem,
@@ -250,4 +250,27 @@ export class History {
     this.project = from.pop();
     return true;
   }
+}
+
+export function tidyOperand(project, raw, want) {
+  const text = raw.trim();
+  const tag = project.tags.find((t) => same(text, t.name));
+  if (tag) return tag.name;
+  const address = parseAddress(text);
+  if (address) return addressText(address);
+  const joined = text.replace(/\s+/g, '');
+  if (want === 'Time' && /^-?(\d+(\.\d+)?(ms|[dhms]))+$/i.test(joined)) return `T#${joined}`;
+  if (/^(true|false)$/i.test(text)) return text.toUpperCase();
+  return text;
+}
+
+export function usedTerminals(project) {
+  const used = new Set();
+  const add = (text) => {
+    const a = parseAddress(text ?? '');
+    if (a && a.area !== 'M') used.add(addressText(a));
+  };
+  project.tags.forEach((t) => add(t.address));
+  for (const { item } of allItems(project)) Object.values(item.args ?? {}).forEach(add);
+  return used;
 }

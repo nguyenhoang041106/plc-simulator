@@ -1,0 +1,3758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PLC ladder simulator</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #e4e8e6; --paper: #fbfcfa; --panel: #f1f4f2; --edge: #c5cecb; --ink: #1a2a2e; --soft: #54666a;
+  --grid: #e9eeec; --power: #0a8a55; --power-bg: #d9f0e4; --cold: #8b9a9d; --accent: #17606e; --accent-bg: #d6e8eb;
+  --error: #b3261e; --error-bg: #fbe3e0; --warn: #8a5a00; --warn-bg: #fdf0d2;
+  --case: #2b373b; --case-2: #364549; --case-ink: #e9f0ee; --case-soft: #a5b5b6; --led-off: #4c5c60; --led: #35e08c; --amber: #ffb52e;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --page: #10191c; --paper: #182327; --panel: #1d2a2f; --edge: #34454b; --ink: #e2ebe9; --soft: #9db0b2;
+  --grid: #1f2c31; --power: #3ddc91; --power-bg: #123c2b; --cold: #71858a; --accent: #6cc3d2; --accent-bg: #1f444c;
+  --error: #ff9d94; --error-bg: #4a2320; --warn: #ffcf70; --warn-bg: #45350f;
+  --case: #0c1315; --case-2: #1a2528; --led-off: #35454a;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; font: 14px/1.4 system-ui, "Segoe UI", sans-serif; color: var(--ink); background: var(--page); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, select { background: var(--paper); border: 1px solid var(--edge); border-radius: 5px; padding: 4px 10px; min-height: 30px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--paper); font-weight: 600; }
+button.quiet { background: none; border-color: transparent; padding: 2px 6px; min-height: 26px; }
+button.quiet:hover:not(:disabled) { border-color: var(--edge); }
+input:not([type]), input[type=text], input[type=number], textarea { background: var(--paper); border: 1px solid var(--edge); border-radius: 4px; padding: 3px 6px; min-height: 28px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+h2 { font-size: 12px; margin: 0; padding: 8px 10px 4px; color: var(--soft); font-weight: 600; }
+
+.top { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 7px 12px; background: var(--panel); border-bottom: 1px solid var(--edge); }
+.brand { display: flex; align-items: center; gap: 8px; }
+.brand path { stroke: var(--accent); stroke-width: 2.4; fill: none; }
+.brand input { font-weight: 600; font-size: 15px; border-color: transparent; background: none; width: 250px; }
+.brand input:hover, .brand input:focus { border-color: var(--edge); background: var(--paper); }
+.group { display: flex; gap: 5px; align-items: center; }
+.push { margin-left: auto; }
+.sync { color: var(--soft); font-size: 13px; }
+.sync.stale { color: var(--warn); font-weight: 600; }
+#examples { max-width: 190px; }
+
+.views { display: none; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: 218px minmax(0, 1fr) 316px; }
+.left { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--edge); }
+.left .grow { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--edge); }
+#palette { overflow: auto; padding: 0 6px 12px; flex: 1; }
+#blocks { padding: 0 6px 8px; }
+.block-row { display: flex; align-items: center; }
+.block-row button:first-child { flex: 1; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.block-row.open button:first-child { background: var(--accent-bg); font-weight: 600; }
+.block-row .dot { color: var(--warn); }
+.add-row { display: flex; gap: 4px; padding-top: 4px; }
+.add-row button { font-size: 13px; }
+
+#palette details > summary { cursor: pointer; padding: 5px 4px; font-weight: 600; font-size: 13px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.tile { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 2px; min-height: 0; cursor: grab; touch-action: pan-y; user-select: none; }
+.tile svg { width: 46px; height: 26px; }
+.tile .ink { stroke: var(--ink); stroke-width: 1.8; fill: none; }
+.tile text { font: 700 11px var(--mono); fill: var(--ink); }
+.tile span { font-size: 11px; line-height: 1.2; color: var(--soft); text-align: center; }
+
+.centre { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.tools { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 10px; border-bottom: 1px solid var(--edge); background: var(--panel); align-items: center; }
+.tools .sep { width: 1px; height: 20px; background: var(--edge); margin: 0 4px; }
+.tools button { padding: 2px 8px; }
+.tools button b { font: 700 13px var(--mono); letter-spacing: -1px; }
+.editor { flex: 1; min-height: 120px; overflow: auto; padding: 10px 12px 40px; outline-offset: -3px; }
+.block-head { display: flex; gap: 8px; align-items: baseline; margin-bottom: 8px; }
+.block-head strong { font-size: 16px; }
+.block-head input { border-color: transparent; background: none; font-size: 15px; }
+.block-head input:hover, .block-head input:focus { background: var(--paper); border-color: var(--edge); }
+.block-head span { color: var(--soft); font-size: 13px; }
+.about { white-space: pre-line; background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 8px 12px; margin-bottom: 10px; max-width: 760px; }
+.about summary { cursor: pointer; font-weight: 600; }
+
+.network { background: var(--paper); border: 1px solid var(--edge); border-radius: 6px; margin-bottom: 10px; position: relative; }
+.network.here { border-color: var(--accent); }
+.network.ran { box-shadow: -5px 0 0 -1px var(--amber); }
+.net-head { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-bottom: 1px solid var(--grid); }
+.net-head b { white-space: nowrap; }
+.net-head input { flex: 1; min-width: 60px; border-color: transparent; background: none; }
+.net-head input:hover, .net-head input:focus { border-color: var(--edge); }
+.net-note { display: block; width: calc(100% - 16px); margin: 4px 8px; resize: vertical; min-height: 30px; border-color: transparent; background: none; color: var(--soft); }
+.net-note:hover, .net-note:focus { border-color: var(--edge); }
+.canvas { position: relative; overflow-x: auto; overflow-y: hidden; }
+.add-network { width: 100%; border-style: dashed; background: none; color: var(--soft); }
+
+.rung { display: block; user-select: none; }
+.rung text { font: 12px system-ui, "Segoe UI", sans-serif; fill: var(--ink); }
+.rung .rail { fill: var(--ink); }
+.rung .wire, .rung .ink { stroke: var(--ink); stroke-width: 1.6; fill: none; }
+.rung .wire { stroke-linecap: square; }
+.rung .wire.off { stroke: var(--cold); stroke-dasharray: 5 4; stroke-width: 1.5; stroke-linecap: butt; }
+.rung .wire.on { stroke: var(--power); stroke-width: 3.6; }
+.rung .element.on > .ink { stroke: var(--power); stroke-width: 2.6; }
+.rung .body { fill: transparent; }
+.rung .box { fill: var(--panel); stroke: var(--ink); stroke-width: 1.4; }
+.rung .element.on > .box { stroke: var(--power); stroke-width: 2.4; }
+.rung .glyph { font: 700 13px var(--mono); }
+.rung .kind, .rung .pin { font: 11px var(--mono); fill: var(--soft); }
+.rung .address { font: 11px var(--mono); fill: var(--soft); }
+.rung .value { font: 700 11px var(--mono); fill: var(--power); }
+.rung .value.no { fill: var(--soft); font-weight: 400; }
+.rung .hint { fill: var(--soft); }
+.rung .gauge { fill: var(--edge); }
+.rung .gauge-fill { fill: var(--power); }
+.rung .gap { fill: none; stroke: var(--error); stroke-width: 2; }
+.rung .element { cursor: grab; }
+.rung .operand { cursor: text; }
+.rung .operand rect { fill: transparent; }
+.rung .operand:hover rect { fill: var(--accent-bg); }
+.rung .operand.missing text { fill: var(--error); font-weight: 700; }
+.rung .operand.missing.optional text { fill: var(--cold); font-weight: 400; }
+.rung .operand.wrong rect { fill: var(--error-bg); }
+.rung .operand.wrong text { fill: var(--error); }
+.rung .has-error > .body { stroke: var(--error); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.rung .has-warning > .body { stroke: var(--warn); stroke-width: 1; stroke-dasharray: 2 4; }
+.rung .element.picked > .body { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: none; }
+.rung .slot rect { fill: transparent; cursor: pointer; }
+.rung .slot circle { fill: none; stroke: none; }
+.rung .slot path { stroke: none; }
+.rung .slot:hover circle { fill: var(--accent); }
+.rung .slot.caret path { stroke: var(--accent); stroke-width: 3; animation: blink 1.1s steps(2, jump-none) infinite; }
+.dragging .rung .slot circle { fill: var(--paper); stroke: var(--accent); stroke-width: 2; }
+.dragging .rung .slot.target circle { fill: var(--accent); r: 9px; }
+.dragging, .dragging * { cursor: grabbing !important; }
+@keyframes blink { 0% { opacity: 1; } 100% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .rung .slot.caret path { animation: none; } }
+.ghost { position: fixed; z-index: 50; pointer-events: none; background: var(--accent); color: var(--paper); border-radius: 5px; padding: 3px 9px; font: 700 12px var(--mono); }
+
+.typing { position: absolute; z-index: 20; }
+.typing input { width: 100%; height: 28px; font-size: 13px; border: 2px solid var(--accent); }
+.choices { position: fixed; z-index: 40; margin: 0; padding: 3px; list-style: none; background: var(--paper); border: 1px solid var(--edge); border-radius: 6px; box-shadow: 0 6px 20px #0004; max-height: 220px; overflow: auto; min-width: 210px; }
+.choices li { display: flex; justify-content: space-between; gap: 14px; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+.choices li small { color: var(--soft); font-family: var(--mono); white-space: nowrap; }
+.choices li.active { background: var(--accent-bg); }
+
+.dock { border-top: 1px solid var(--edge); background: var(--panel); height: 236px; display: flex; flex-direction: column; flex: none; }
+.dock.closed { height: auto; }
+.dock.closed .panel { display: none; }
+.tabs { display: flex; gap: 2px; padding: 4px 8px 0; border-bottom: 1px solid var(--edge); }
+.tabs button { border-radius: 5px 5px 0 0; border-bottom: none; background: none; border-color: transparent; }
+.tabs button[aria-selected=true] { background: var(--paper); border-color: var(--edge); font-weight: 600; }
+.tabs .fold { margin-left: auto; }
+.count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; font-size: 12px; background: var(--edge); }
+.count.error { background: var(--error); color: var(--paper); }
+.count.warning { background: var(--warn); color: var(--paper); }
+.panel { flex: 1; overflow: auto; background: var(--paper); padding: 8px 12px; }
+.panel p { margin: 0 0 8px; max-width: 74ch; }
+.fields { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; margin: 8px 0; }
+.fields label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--soft); }
+.fields input, .fields select { width: 150px; color: var(--ink); font-size: 14px; }
+.fields label.wide input { width: 220px; }
+.fields .check { flex-direction: row; align-items: center; gap: 6px; font-size: 14px; color: var(--ink); min-height: 30px; }
+.fields .check input { width: auto; }
+.keys { columns: 2 230px; font-size: 13px; padding: 0; margin: 6px 0; list-style: none; max-width: 760px; }
+kbd { font: 12px var(--mono); border: 1px solid var(--edge); border-radius: 4px; padding: 0 5px; background: var(--panel); }
+.message { display: flex; gap: 10px; align-items: center; width: 100%; padding: 4px 6px; border-bottom: 1px solid var(--grid); }
+.message > button:first-child { flex: 1; text-align: left; display: flex; gap: 10px; border: none; background: none; padding: 2px; }
+.message .level { font-weight: 700; width: 62px; flex: none; }
+.message .error { color: var(--error); }
+.message .warning { color: var(--warn); }
+.message .where { color: var(--soft); width: 130px; flex: none; }
+table { border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 600; color: var(--soft); padding: 2px 8px 2px 0; white-space: nowrap; }
+td { padding: 1px 6px 1px 0; }
+td.num, .mono { font-family: var(--mono); }
+.tag-table input { width: 100%; min-width: 70px; }
+.tag-table .wrong { border-color: var(--error); background: var(--error-bg); }
+.tag-table .live { min-width: 90px; font: 700 12px var(--mono); color: var(--power); }
+.cycle { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.phase { border: 1.5px solid var(--edge); border-radius: 6px; padding: 4px 12px; }
+.phase.now { border-color: var(--amber); background: var(--warn-bg); font-weight: 600; }
+.halves { display: flex; flex-wrap: wrap; gap: 10px 34px; align-items: flex-start; }
+.bits td, .bits th { text-align: center; padding: 1px 4px; font: 12px var(--mono); }
+.bits th:first-child { text-align: left; font-family: inherit; }
+.bits td.one { color: var(--power); font-weight: 700; }
+.bits td.differs { background: var(--warn-bg); outline: 1px solid var(--amber); }
+
+.right { background: var(--case); color: var(--case-ink); overflow: auto; padding: 10px; }
+.right button, .right select { background: var(--case-2); border-color: #0006; color: var(--case-ink); }
+.right button:hover:not(:disabled) { border-color: var(--case-soft); }
+.right h3 { font-size: 12px; font-weight: 600; color: var(--case-soft); margin: 14px 0 5px; display: flex; justify-content: space-between; align-items: center; }
+.right h3 button { font-size: 12px; padding: 0 6px; min-height: 22px; }
+.state { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 16px; }
+.state small { font-weight: 400; color: var(--case-soft); margin-left: auto; font-family: var(--mono); font-size: 12px; }
+.led { display: inline-block; width: 13px; height: 13px; border-radius: 3px; background: var(--led-off); border: 1px solid #0008; flex: none; }
+.led.on { background: var(--led); box-shadow: 0 0 7px var(--led); }
+.led.amber.on { background: var(--amber); box-shadow: 0 0 7px var(--amber); }
+.modes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-top: 9px; }
+.modes button.active { background: var(--case-ink); color: var(--case); font-weight: 700; }
+.steps { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-top: 5px; }
+.steps button { padding: 4px 4px; font-size: 13px; }
+.where { min-height: 20px; font-size: 13px; color: var(--case-soft); }
+.right .where { margin-top: 6px; }
+.speed { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; color: var(--case-soft); }
+.speed select { flex: 1; }
+.io { display: grid; grid-template-columns: 13px 1fr auto auto; gap: 6px; align-items: center; padding: 3px 0; }
+.io.out { grid-template-columns: 13px 1fr auto; }
+.io .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.io .name code, .io.out > code { font: 12px var(--mono); color: var(--case-soft); margin-right: 5px; }
+.io .press { width: 62px; padding: 4px 2px; touch-action: none; user-select: none; }
+.io .press.down { background: var(--case-ink); color: var(--case); transform: translateY(1px); }
+.io .wiring { width: 78px; padding: 4px 2px; font-size: 12px; color: var(--case-soft); }
+.io .wiring option { background: var(--case-2); }
+.analog { margin: 6px 0 10px; }
+.analog div { display: flex; justify-content: space-between; font-size: 13px; }
+.analog code { font: 12px var(--mono); }
+.analog input { width: 100%; accent-color: var(--led); }
+.meter { height: 8px; background: var(--led-off); border-radius: 4px; overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; background: var(--led); }
+.empty { color: var(--case-soft); font-size: 13px; }
+
+#toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .15s; pointer-events: none; z-index: 60; max-width: 90vw; }
+#toast.show { opacity: 1; }
+
+@media (max-width: 1040px) {
+  .views { display: flex; gap: 4px; padding: 5px 10px; background: var(--panel); border-bottom: 1px solid var(--edge); }
+  .views button { flex: 1; min-height: 36px; }
+  .views button[aria-pressed=true] { background: var(--accent); color: var(--paper); font-weight: 600; }
+  main { display: block; overflow: auto; }
+  main > * { display: none !important; }
+  body[data-view=project] .left, body[data-view=program] .centre { display: flex !important; }
+  body[data-view=controller] .right { display: block !important; }
+  .left, .right { min-height: 100%; border: none; }
+  .left .grow { overflow: visible; }
+  .centre { height: 100%; }
+  .tiles { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .io .press { min-height: 42px; width: 96px; }
+  .io .wiring { width: 96px; min-height: 42px; }
+  .dock { height: 200px; }
+}
+@media (max-width: 560px) {
+  .brand input { width: 200px; }
+  .push { margin-left: 0; }
+  .tools button, .tools select { min-height: 36px; }
+  .net-head .extra { display: none; }
+}
+@media print { .left, .right, .dock, .tools, .top, .views { display: none !important; } main { display: block; } .editor { overflow: visible; } body { background: none; } }
+</style>
+</head>
+<body data-view="program">
+<header class="top">
+  <div class="brand"><svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><path d="M3 3v22M25 3v22M3 14h6M12 14h4M19 14h6M9.5 8v12M13 8v12"/></svg><input id="projectName" aria-label="Project name" maxlength="80" spellcheck="false"></div>
+  <div class="group">
+    <select id="examples" aria-label="Open an example"></select>
+    <button id="new">New</button>
+    <button id="open">Open</button>
+    <button id="save">Save</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </div>
+  <div class="group">
+    <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
+  </div>
+  <div class="group push">
+    <span id="sync" class="sync"></span>
+    <button id="load" class="primary">Load and run</button>
+    <button id="theme" title="Light or dark" aria-label="Light or dark">◐</button>
+  </div>
+</header>
+<nav class="views" aria-label="Views">
+  <button data-show="project">Project</button><button data-show="program">Program</button><button data-show="controller">Controller</button>
+</nav>
+<main>
+  <aside class="left" aria-label="Project and instructions">
+    <section><h2>Blocks</h2><div id="blocks"></div></section>
+    <section class="grow"><h2>Instructions</h2><div id="palette"></div></section>
+  </aside>
+  <section class="centre" aria-label="Program">
+    <div class="tools" id="tools"></div>
+    <div id="editor" class="editor" tabindex="0" aria-label="Ladder editor"></div>
+    <section class="dock" id="dock">
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <div class="panel" id="panel" role="tabpanel"></div>
+    </section>
+  </section>
+  <aside class="right" aria-label="Controller" id="controller"></aside>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+// src/core/instructions.js
+const module1 = (() => {
+// The instruction set. "in" and "out" name the pins that sit on the power wire.
+// An argument of type "data" uses the data type chosen on the box.
+// Direction "edge" is a memory bit that the instruction reads and writes.
+
+const bit = (dir, hint) => ({ name: 'operand', type: 'Bool', dir, hint });
+const edge = { name: 'edge', type: 'Bool', dir: 'edge', hint: 'Memory bit for the last state, for example %M10.0' };
+const pin = (name, type, dir = 'in', optional = false, hint = '') => ({ name, type, dir, optional, hint });
+const math = (name, sign, types, help) => ({
+  group: 'Math', shape: 'box', label: name, name: help[0], in: 'EN', out: 'ENO', types,
+  args: [pin('IN1', 'data'), pin('IN2', 'data'), pin('OUT', 'data', 'out')], sign, help: help[1],
+});
+const NUMBERS = ['Int', 'DInt', 'Real'];
+
+const INSTRUCTIONS = {
+  NO: { group: 'Bit logic', shape: 'contact', glyph: '', name: 'Normally open contact', args: [bit('in')],
+    help: 'Passes power while its bit is 1.' },
+  NC: { group: 'Bit logic', shape: 'contact', glyph: '/', name: 'Normally closed contact', args: [bit('in')],
+    help: 'Passes power while its bit is 0. A stop button wired as a break contact gives 1 at rest, so the program uses a normally open contact for it.' },
+  NOT: { group: 'Bit logic', shape: 'contact', glyph: 'NOT', name: 'Invert the power', args: [],
+    help: 'Turns power into no power and the other way round.' },
+  P: { group: 'Bit logic', shape: 'contact', glyph: 'P', name: 'Rising edge of a bit', args: [bit('in'), edge],
+    help: 'Passes power for one scan when its bit goes from 0 to 1. The memory bit below keeps the state of the last scan. Use each memory bit only once.' },
+  N: { group: 'Bit logic', shape: 'contact', glyph: 'N', name: 'Falling edge of a bit', args: [bit('in'), edge],
+    help: 'Passes power for one scan when its bit goes from 1 to 0.' },
+  P_TRIG: { group: 'Bit logic', shape: 'box', label: 'P_TRIG', name: 'Rising edge of the power', in: 'CLK', out: 'Q', args: [{ ...edge, below: true }],
+    help: 'Gives one scan of power when the power in front of it goes from 0 to 1.' },
+  N_TRIG: { group: 'Bit logic', shape: 'box', label: 'N_TRIG', name: 'Falling edge of the power', in: 'CLK', out: 'Q', args: [{ ...edge, below: true }],
+    help: 'Gives one scan of power when the power in front of it goes from 1 to 0.' },
+  COIL: { group: 'Bit logic', shape: 'coil', glyph: '', name: 'Output coil', args: [bit('out')],
+    help: 'Writes the power to its bit in every scan. Two coils on one bit overwrite each other: the last one wins.' },
+  NCOIL: { group: 'Bit logic', shape: 'coil', glyph: '/', name: 'Negated output coil', args: [bit('out')],
+    help: 'Writes the opposite of the power to its bit in every scan.' },
+  S: { group: 'Bit logic', shape: 'coil', glyph: 'S', name: 'Set', args: [bit('out')],
+    help: 'With power the bit becomes 1. Without power nothing happens, so the bit stays as it is.' },
+  R: { group: 'Bit logic', shape: 'coil', glyph: 'R', name: 'Reset', args: [bit('out')],
+    help: 'With power the bit becomes 0. Without power nothing happens.' },
+  SR: { group: 'Bit logic', shape: 'box', label: 'SR', name: 'Flip-flop, reset wins', in: 'S', out: 'Q', args: [{ ...bit('out'), above: true }, pin('R1', 'Bool')],
+    help: 'S sets the bit, R1 resets it. If both are 1 the bit is 0.' },
+  RS: { group: 'Bit logic', shape: 'box', label: 'RS', name: 'Flip-flop, set wins', in: 'R', out: 'Q', args: [{ ...bit('out'), above: true }, pin('S1', 'Bool')],
+    help: 'R resets the bit, S1 sets it. If both are 1 the bit is 1.' },
+
+  TON: { group: 'Timers', shape: 'box', label: 'TON', name: 'On-delay timer', in: 'IN', out: 'Q', instance: 'timer', args: [pin('PT', 'Time'), pin('ET', 'Time', 'out', true)],
+    help: 'Q becomes 1 when IN has been 1 for the time PT. When IN goes to 0 the timer starts over.' },
+  TOF: { group: 'Timers', shape: 'box', label: 'TOF', name: 'Off-delay timer', in: 'IN', out: 'Q', instance: 'timer', args: [pin('PT', 'Time'), pin('ET', 'Time', 'out', true)],
+    help: 'Q follows IN at once when it goes to 1, and stays 1 for the time PT after IN goes to 0.' },
+  TP: { group: 'Timers', shape: 'box', label: 'TP', name: 'Pulse timer', in: 'IN', out: 'Q', instance: 'timer', args: [pin('PT', 'Time'), pin('ET', 'Time', 'out', true)],
+    help: 'A rising edge at IN gives a pulse of exactly PT at Q. Further edges during the pulse change nothing.' },
+  TONR: { group: 'Timers', shape: 'box', label: 'TONR', name: 'Accumulating timer', in: 'IN', out: 'Q', instance: 'timer', args: [pin('R', 'Bool', 'in', true), pin('PT', 'Time'), pin('ET', 'Time', 'out', true)],
+    help: 'Adds up the time during which IN is 1, also over several periods. Only R clears it.' },
+
+  CTU: { group: 'Counters', shape: 'box', label: 'CTU', name: 'Count up', in: 'CU', out: 'Q', instance: 'counter', args: [pin('R', 'Bool', 'in', true), pin('PV', 'Int'), pin('CV', 'Int', 'out', true)],
+    help: 'Counts rising edges at CU. Q is 1 while CV is at least PV. R sets CV to 0.' },
+  CTD: { group: 'Counters', shape: 'box', label: 'CTD', name: 'Count down', in: 'CD', out: 'Q', instance: 'counter', args: [pin('LD', 'Bool', 'in', true), pin('PV', 'Int'), pin('CV', 'Int', 'out', true)],
+    help: 'Counts down at rising edges of CD. LD loads PV into CV. Q is 1 while CV is 0 or less.' },
+  CTUD: { group: 'Counters', shape: 'box', label: 'CTUD', name: 'Count up and down', in: 'CU', out: 'QU', instance: 'counter',
+    args: [pin('CD', 'Bool', 'in', true), pin('R', 'Bool', 'in', true), pin('LD', 'Bool', 'in', true), pin('PV', 'Int'), pin('QD', 'Bool', 'out', true), pin('CV', 'Int', 'out', true)],
+    help: 'CU counts up and CD counts down. QU is 1 while CV is at least PV, QD while CV is 0 or less.' },
+
+  CMP: { group: 'Compare', shape: 'compare', name: 'Compare two values', types: ['Int', 'DInt', 'Real', 'Time', 'Byte', 'Word', 'DWord'], ops: ['==', '<>', '>=', '<=', '>', '<'], args: [pin('IN1', 'data'), pin('IN2', 'data')],
+    help: 'Passes power while the comparison between the upper and the lower value is true.' },
+  IN_RANGE: { group: 'Compare', shape: 'box', label: 'IN_RANGE', name: 'Value within limits', in: '', out: '', types: NUMBERS, args: [pin('MIN', 'data'), pin('VAL', 'data'), pin('MAX', 'data')],
+    help: 'Passes power while VAL lies between MIN and MAX, limits included.' },
+
+  MOVE: { group: 'Move', shape: 'box', label: 'MOVE', name: 'Copy a value', in: 'EN', out: 'ENO', types: ['Int', 'DInt', 'Real', 'Time', 'Byte', 'Word', 'DWord'], args: [pin('IN', 'data'), pin('OUT', 'data', 'out')],
+    help: 'Copies IN to OUT while EN has power.' },
+  ADD: math('ADD', '+', NUMBERS, ['Add', 'OUT = IN1 + IN2 in every scan in which EN has power. ENO goes to 0 when the result does not fit the data type.']),
+  SUB: math('SUB', '-', NUMBERS, ['Subtract', 'OUT = IN1 - IN2. ENO goes to 0 when the result does not fit the data type.']),
+  MUL: math('MUL', '*', NUMBERS, ['Multiply', 'OUT = IN1 * IN2. ENO goes to 0 when the result does not fit the data type.']),
+  DIV: math('DIV', '/', NUMBERS, ['Divide', 'OUT = IN1 / IN2. Whole numbers drop the remainder. ENO goes to 0 when IN2 is 0.']),
+  MOD: math('MOD', 'mod', ['Int', 'DInt'], ['Remainder of a division', 'OUT is what remains when IN1 is divided by IN2.']),
+  NORM_X: { group: 'Math', shape: 'box', label: 'NORM_X', name: 'Range to 0.0 to 1.0', in: 'EN', out: 'ENO', types: NUMBERS, args: [pin('MIN', 'data'), pin('VALUE', 'data'), pin('MAX', 'data'), pin('OUT', 'Real', 'out')],
+    help: 'OUT = (VALUE - MIN) / (MAX - MIN). The first half of scaling an analog input: 0 to 27648 becomes 0.0 to 1.0.' },
+  SCALE_X: { group: 'Math', shape: 'box', label: 'SCALE_X', name: '0.0 to 1.0 to a range', in: 'EN', out: 'ENO', types: ['Real', 'Int', 'DInt'], args: [pin('MIN', 'data'), pin('VALUE', 'Real'), pin('MAX', 'data'), pin('OUT', 'data', 'out')],
+    help: 'OUT = VALUE * (MAX - MIN) + MIN. The second half of scaling: 0.0 to 1.0 becomes, for example, 0 to 100 percent.' },
+
+  CALL: { group: 'Program', shape: 'box', label: 'CALL', name: 'Call a function (FC)', in: 'EN', out: 'ENO', args: [],
+    help: 'Runs the networks of an FC while EN has power. Without power the FC is skipped and its outputs keep their last state.' },
+};
+
+const GROUPS = ['Bit logic', 'Timers', 'Counters', 'Compare', 'Move', 'Math', 'Program'];
+const isInstruction = (type) => Object.hasOwn(INSTRUCTIONS, type);
+const argType = (item, arg) => (arg.type === 'data' ? item.dataType : arg.type);
+
+// A rung has to end in something that acts, not in a contact.
+const canEndRung = (type) => ['coil', 'box'].includes(INSTRUCTIONS[type]?.shape) && !['P_TRIG', 'N_TRIG', 'IN_RANGE'].includes(type);
+return { INSTRUCTIONS, GROUPS, isInstruction, argType, canEndRung };
+})();
+
+// src/core/types.js
+const module2 = (() => {
+// Data types, constants and how values are written down.
+
+const TYPES = {
+  Bool: { bits: 1 },
+  Byte: { bits: 8, min: 0, max: 255 },
+  Word: { bits: 16, min: 0, max: 65535 },
+  DWord: { bits: 32, min: 0, max: 4294967295 },
+  Int: { bits: 16, min: -32768, max: 32767 },
+  DInt: { bits: 32, min: -2147483648, max: 2147483647 },
+  Real: { bits: 32 },
+  Time: { bits: 32, min: -2147483648, max: 2147483647 },
+};
+
+// Conversions the controller does by itself because no information is lost.
+const AUTOMATIC = {
+  Byte: ['Word', 'DWord', 'Int', 'DInt'],
+  Word: ['DWord', 'Int', 'DInt'],
+  DWord: ['DInt'],
+  Int: ['DInt', 'Real', 'Word'],
+  DInt: ['DWord', 'Real'],
+};
+
+function wrap(type, value) {
+  switch (type) {
+    case 'Bool': return Boolean(value);
+    case 'Real': return Math.fround(value);
+    case 'Byte': return value & 0xff;
+    case 'Word': return value & 0xffff;
+    case 'DWord': return value >>> 0;
+    case 'Int': return (value << 16) >> 16;
+    default: return value | 0;
+  }
+}
+
+const canConvert = (from, to) => from === to || Boolean(AUTOMATIC[from]?.includes(to));
+const convert = (value, from, to) => (from === to ? value : wrap(to, value));
+
+const UNITS = [['d', 86400000], ['h', 3600000], ['m', 60000], ['s', 1000], ['ms', 1]];
+
+function parseTime(text) {
+  const [, sign, body] = /^([+-]?)(.+)$/.exec(text) ?? [];
+  if (!body) return null;
+  let total = 0;
+  let last = -1;
+  let rest = body.replaceAll('_', '').toLowerCase();
+  while (rest) {
+    const part = /^(\d+(?:\.\d+)?)(ms|d|h|m|s)/.exec(rest);
+    if (!part) return null;
+    const unit = UNITS.findIndex(([name]) => name === part[2]);
+    if (unit <= last) return null;
+    last = unit;
+    total += Number(part[1]) * UNITS[unit][1];
+    rest = rest.slice(part[0].length);
+  }
+  total = Math.round(total) * (sign === '-' ? -1 : 1);
+  return total >= TYPES.Time.min && total <= TYPES.Time.max ? total : null;
+}
+
+// Returns { type, value } or null. Type "number" and "bits" fit several types.
+function parseConstant(text) {
+  const t = text.trim();
+  const time = /^(?:T|TIME)#(.*)$/i.exec(t);
+  if (time) {
+    const value = parseTime(time[1]);
+    return value === null ? null : { type: 'Time', value };
+  }
+  if (/^true$/i.test(t)) return { type: 'Bool', value: true };
+  if (/^false$/i.test(t)) return { type: 'Bool', value: false };
+  const based = /^(?:16#([0-9a-f_]+)|8#([0-7_]+)|2#([01_]+))$/i.exec(t);
+  if (based) {
+    const digits = (based[1] ?? based[2] ?? based[3]).replaceAll('_', '');
+    const value = parseInt(digits, based[1] !== undefined ? 16 : based[2] !== undefined ? 8 : 2);
+    return digits && value <= 0xffffffff ? { type: 'bits', value } : null;
+  }
+  if (/^[+-]?\d+$/.test(t)) return { type: 'number', value: Number(t) };
+  if (/^[+-]?\d+\.\d+(?:e[+-]?\d+)?$/i.test(t)) return { type: 'Real', value: Number(t) };
+  return null;
+}
+
+function formatTime(ms) {
+  if (!ms) return 'T#0ms';
+  let rest = Math.abs(ms);
+  let text = ms < 0 ? 'T#-' : 'T#';
+  for (const [name, size] of UNITS) {
+    const n = Math.floor(rest / size);
+    rest -= n * size;
+    if (n) text += n + name;
+  }
+  return text;
+}
+
+function formatReal(value) {
+  if (Number.isNaN(value)) return 'NaN';
+  if (!Number.isFinite(value)) return value > 0 ? 'Inf' : '-Inf';
+  let digits = 6;
+  while (digits < 9 && Math.fround(Number(value.toPrecision(digits))) !== value) digits++;
+  const text = String(Number(value.toPrecision(digits)));
+  if (text.includes('e')) return text.includes('.') ? text : text.replace('e', '.0e');
+  return text.includes('.') ? text : `${text}.0`;
+}
+
+function formatValue(type, value) {
+  switch (type) {
+    case 'Bool': return value ? 'TRUE' : 'FALSE';
+    case 'Time': return formatTime(value);
+    case 'Real': return formatReal(value);
+    case 'Byte': case 'Word': case 'DWord':
+      return `16#${value.toString(16).toUpperCase().padStart(TYPES[type].bits / 4, '0')}`;
+    default: return String(value);
+  }
+}
+return { TYPES, wrap, canConvert, convert, parseConstant, formatTime, formatValue };
+})();
+
+// src/core/operand.js
+const module3 = (() => {
+// What can be written above a contact or on a box pin: an address, a tag name,
+// a constant, or a member of a timer or counter such as Delay.Q.
+
+const { TYPES, canConvert, parseConstant, wrap } = module2;
+
+const AREAS = {
+  I: { name: 'Inputs', size: 1024 },
+  Q: { name: 'Outputs', size: 1024 },
+  M: { name: 'Bit memory', size: 8192 },
+};
+const SIZE_BYTES = { X: 1, B: 1, W: 2, D: 4 };
+const SIZE_BITS = { X: 1, B: 8, W: 16, D: 32 };
+const SIZE_OF_TYPE = { 1: 'X', 8: 'B', 16: 'W', 32: 'D' };
+
+const MEMBERS = {
+  timer: { IN: 'Bool', PT: 'Time', Q: 'Bool', ET: 'Time' },
+  counter: { QU: 'Bool', QD: 'Bool', PV: 'Int', CV: 'Int' },
+};
+
+function parseAddress(text) {
+  const m = /^%?([IQM])(?:([BWD])(\d+)|(\d+)\.([0-7]))$/i.exec(text.trim());
+  if (!m) return null;
+  const area = m[1].toUpperCase();
+  const size = m[2] ? m[2].toUpperCase() : 'X';
+  const byte = Number(m[3] ?? m[4]);
+  if (byte + SIZE_BYTES[size] > AREAS[area].size) return null;
+  return { area, size, byte, bit: size === 'X' ? Number(m[5]) : 0 };
+}
+
+const addressText = (a) => (a.size === 'X' ? `%${a.area}${a.byte}.${a.bit}` : `%${a.area}${a.size}${a.byte}`);
+const defaultType = (a) => ({ X: 'Bool', B: 'Byte', W: 'Int', D: 'DInt' })[a.size];
+const fitsSize = (address, type) => SIZE_BITS[address.size] === TYPES[type].bits;
+
+const fail = (error, more) => ({ error, ...more });
+
+function constantFor(constant, text, want) {
+  const { type, value } = constant;
+  const ok = (v) => ({ kind: 'constant', type: want, value: v });
+  if (type === want) return ok(wrap(want, value));
+  if (want === 'Bool') return fail(`${text} is not a Bool. Use TRUE or FALSE.`);
+  if (want === 'Time') return fail(`A time is written like T#5s, not ${text}.`);
+  if (type === 'bits' && want !== 'Real') {
+    return value < 2 ** TYPES[want].bits ? ok(wrap(want, value)) : fail(`${text} does not fit into ${want}.`);
+  }
+  if (type === 'number') {
+    if (want === 'Real') return ok(wrap('Real', value));
+    const { min, max } = TYPES[want];
+    return value >= min && value <= max ? ok(value) : fail(`${want} holds ${min} to ${max}, so ${text} does not fit.`);
+  }
+  return fail(`${text} is a ${type === 'bits' ? 'bit pattern' : type} and cannot be used as ${want}.`);
+}
+
+// want is the type the instruction works with; direction "out" means the
+// instruction writes to the operand.
+function resolveOperand(raw, { tags = [], instances = {} }, want, direction = 'in') {
+  const text = raw.trim().replace(/^"([^"]*)"$/, '$1');
+  if (!text) return fail('Operand missing.');
+  const compatible = (type) => (direction === 'out' ? canConvert(want, type) : canConvert(type, want));
+  const mismatch = (type) => fail(direction === 'out'
+    ? `${text} is ${type} and cannot store a ${want} result.`
+    : `${text} is ${type}, but ${want} is needed here.`);
+
+  const constant = parseConstant(text);
+  if (constant) return direction === 'out' ? fail(`${text} is a constant and cannot be written.`) : constantFor(constant, text, want);
+
+  const memory = (address, type, tag) => {
+    if (direction === 'out' && address.area === 'I') return fail(`${text} is an input. The program can read inputs but not write them.`);
+    const ref = { kind: 'memory', area: address.area, byte: address.byte, bit: address.bit, type, want };
+    return tag ? { ...ref, tag } : ref;
+  };
+
+  const address = parseAddress(text);
+  if (address) {
+    if (fitsSize(address, want)) return memory(address, want);
+    if (want === 'Bool') return fail(`${text} is not a single bit. A Bool is needed here, for example %M10.0.`);
+    return fail(`${text} has ${SIZE_BITS[address.size]} ${address.size === 'X' ? 'bit' : 'bits'}, but ${want} has ${TYPES[want].bits}.`);
+  }
+  if (/^%/.test(text)) return fail(`${text} is not an address of this controller.`);
+
+  const tag = tags.find((t) => t.name.toLowerCase() === text.toLowerCase());
+  if (tag) {
+    const at = parseAddress(tag.address ?? '');
+    if (!at) return fail(`Tag ${tag.name} has no valid address.`);
+    return compatible(tag.type) ? memory(at, tag.type, tag.name) : mismatch(tag.type);
+  }
+
+  const dot = /^([^.]+)\.([^.]+)$/.exec(text);
+  if (dot) {
+    const name = Object.keys(instances).find((n) => n.toLowerCase() === dot[1].toLowerCase());
+    if (!name) return fail(`${dot[1]} is not defined.`);
+    const member = dot[2].toUpperCase();
+    const type = MEMBERS[instances[name]][member];
+    if (!type) return fail(`${name} is a ${instances[name]} and has no member ${dot[2]}. It has ${Object.keys(MEMBERS[instances[name]]).join(', ')}.`);
+    if (direction === 'out') return fail(`${text} belongs to the ${instances[name]} and cannot be written.`);
+    return compatible(type) ? { kind: 'member', instance: name, member, type, want } : mismatch(type);
+  }
+  return checkTagName(text, []) ? fail(`${text} cannot be used here.`) : fail(`${text} is not defined.`, { undefinedTag: text });
+}
+
+// Returns what is wrong with a name, or null.
+function checkTagName(name, tags, self = null) {
+  const text = name.trim();
+  if (!text) return 'A tag needs a name.';
+  if (text.length > 60) return 'A name has at most 60 characters.';
+  if (/["]/.test(text)) return 'A name cannot contain quotation marks.';
+  if (text.includes('.')) return parseAddress(text) ? `${text} is an address, so it cannot be a name.` : 'A name cannot contain a dot.';
+  if (/^%/.test(text) || parseAddress(text)) return `${text} is an address, so it cannot be a name.`;
+  if (parseConstant(text) || /^(\d|T#|TIME#|16#|2#|8#|[+-])/i.test(text)) return `${text} reads like a constant, so it cannot be a name.`;
+  if (tags.some((t) => t !== self && t.name.toLowerCase() === text.toLowerCase())) return `The name ${text} is already used.`;
+  return null;
+}
+
+// The first bytes of M hold the clock and system bits.
+function nextFreeAddress(area, type, tags) {
+  const used = new Set();
+  for (const tag of tags) {
+    const a = parseAddress(tag.address ?? '');
+    if (!a || a.area !== area) continue;
+    if (a.size === 'X') used.add(a.byte * 8 + a.bit);
+    else for (let i = 0; i < SIZE_BITS[a.size]; i++) used.add(a.byte * 8 + i);
+  }
+  const size = SIZE_OF_TYPE[TYPES[type].bits];
+  const step = size === 'X' ? 1 : size === 'B' ? 8 : 16;
+  const need = SIZE_BITS[size];
+  for (let bit = area === 'M' ? 16 : 0; bit + need <= AREAS[area].size * 8; bit += step) {
+    let free = true;
+    for (let i = 0; i < need && free; i++) free = !used.has(bit + i);
+    if (free) return addressText({ area, size, byte: bit >> 3, bit: size === 'X' ? bit & 7 : 0 });
+  }
+  return null;
+}
+return { AREAS, SIZE_BYTES, MEMBERS, parseAddress, addressText, defaultType, fitsSize, resolveOperand, checkTagName, nextFreeAddress };
+})();
+
+// src/core/program.js
+const module4 = (() => {
+// The project a user edits: tags, blocks, networks, and the rungs in them.
+//
+// A rung is a series { id, items }. An item is an instruction, or
+//   parallel: { branches: [series, ...] }  ways that split and join again
+//   fork:     { branches: [series, ...] }  output branches, always the last item
+
+const { INSTRUCTIONS, isInstruction } = module1;
+const { TYPES } = module2;
+
+const FORMAT = 1;
+const uid = () => Math.random().toString(36).slice(2, 10).padEnd(8, '0');
+
+const newSeries = (items = []) => ({ id: uid(), items });
+const newNetwork = () => ({ id: uid(), title: '', comment: '', rung: newSeries() });
+const isGroup = (item) => item.type === 'parallel' || item.type === 'fork';
+
+function newBlock(kind, number, name) {
+  return { id: uid(), kind, number, name, networks: [newNetwork()] };
+}
+
+function newProject(name = 'New project') {
+  return { format: FORMAT, name, about: '', cycleMs: 10, retainBytes: 0, clock: true, tags: [], io: {}, blocks: [newBlock('OB', 1, 'Main')] };
+}
+
+function newFc(project) {
+  let number = 1;
+  while (project.blocks.some((b) => b.kind === 'FC' && b.number === number)) number++;
+  const block = newBlock('FC', number, `Function ${number}`);
+  project.blocks.push(block);
+  return block;
+}
+
+function newStartup(project) {
+  const found = project.blocks.find((b) => b.kind === 'OB' && b.number === 100);
+  if (found) return found;
+  const block = newBlock('OB', 100, 'Startup');
+  project.blocks.splice(1, 0, block);
+  return block;
+}
+
+const blockLabel = (block) => `${block.kind}${block.number}`;
+
+function* itemsOf(series) {
+  for (const item of series.items) {
+    yield item;
+    if (isGroup(item)) for (const branch of item.branches) yield* itemsOf(branch);
+  }
+}
+
+function* allItems(project) {
+  for (const block of project.blocks) {
+    for (const network of block.networks) for (const item of itemsOf(network.rung)) yield { block, network, item };
+  }
+}
+
+function nextInstanceName(project, kind) {
+  const stem = kind === 'timer' ? 'Timer' : 'Counter';
+  const used = new Set();
+  for (const { item } of allItems(project)) if (item.instance) used.add(item.instance.toLowerCase());
+  for (const tag of project.tags) used.add(tag.name.toLowerCase());
+  let n = 1;
+  while (used.has(`${stem}_${n}`.toLowerCase())) n++;
+  return `${stem}_${n}`;
+}
+
+function defaults(item, project) {
+  const def = INSTRUCTIONS[item.type];
+  const args = {};
+  for (const arg of def.args) args[arg.name] = item.args?.[arg.name] ?? '';
+  const out = { id: item.id, type: item.type, args };
+  if (def.types) out.dataType = def.types.includes(item.dataType) ? item.dataType : def.types[0];
+  if (def.ops) out.op = def.ops.includes(item.op) ? item.op : def.ops[0];
+  if (def.instance) out.instance = item.instance ?? (project ? nextInstanceName(project, def.instance) : '');
+  if (item.type === 'CALL') out.fc = item.fc ?? '';
+  return out;
+}
+
+const makeItem = (type, project = null) => defaults({ id: uid(), type }, project);
+
+function retype(item, type, project = null) {
+  const old = INSTRUCTIONS[item.type];
+  const keep = old.instance === INSTRUCTIONS[type].instance ? item : { ...item, instance: undefined };
+  const next = defaults({ ...keep, type }, project);
+  for (const key of Object.keys(item)) delete item[key];
+  Object.assign(item, next);
+}
+
+// Where an item sits: the series, the index, and the group around the series.
+function locate(network, id) {
+  const search = (series, group) => {
+    for (let index = 0; index < series.items.length; index++) {
+      const item = series.items[index];
+      if (item.id === id) return { series, index, item, group };
+      if (isGroup(item)) for (const branch of item.branches) {
+        const found = search(branch, item);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+  return search(network.rung, null);
+}
+
+// The series with this id and the groups around it, outermost first.
+function findSeries(network, id) {
+  const search = (series, groups) => {
+    if (series.id === id) return { series, groups };
+    for (const item of series.items) if (isGroup(item)) for (const branch of item.branches) {
+      const found = search(branch, [...groups, item]);
+      if (found) return found;
+    }
+    return null;
+  };
+  return search(network.rung, []);
+}
+
+// Returns why nothing can go there, or null.
+function canInsert(network, seriesId, index) {
+  const found = findSeries(network, seriesId);
+  if (!found || index < 0 || index > found.series.items.length) return 'This place no longer exists.';
+  if (index > 0 && found.series.items[index - 1].type === 'fork') return 'Nothing can follow an output branch.';
+  return null;
+}
+
+function insertItem(network, seriesId, index, item) {
+  if (canInsert(network, seriesId, index)) return false;
+  findSeries(network, seriesId).series.items.splice(index, 0, item);
+  return true;
+}
+
+function addParallel(network, seriesId, from, to) {
+  const found = findSeries(network, seriesId);
+  if (!found || from < 0 || to <= from || to > found.series.items.length) return null;
+  const inside = found.series.items.slice(from, to);
+  if (inside.some((i) => i.type === 'fork')) return null;
+  const branch = newSeries();
+  found.series.items.splice(from, to - from, { id: uid(), type: 'parallel', branches: [newSeries(inside), branch] });
+  return branch.id;
+}
+
+function addBranch(network, groupId) {
+  const at = locate(network, groupId);
+  if (!at || !isGroup(at.item)) return null;
+  const branch = newSeries();
+  at.item.branches.push(branch);
+  return branch.id;
+}
+
+function addOutputBranch(network, seriesId, index) {
+  const found = findSeries(network, seriesId);
+  if (!found || index < 0 || index > found.series.items.length || found.groups.some((g) => g.type === 'parallel')) return null;
+  const { items } = found.series;
+  if (index > 0 && items[index - 1].type === 'fork') return addBranch(network, items[index - 1].id);
+  if (items[index]?.type === 'fork') return addBranch(network, items[index].id);
+  const branch = newSeries();
+  items.push({ id: uid(), type: 'fork', branches: [newSeries(items.splice(index)), branch] });
+  return branch.id;
+}
+
+// A group with one branch left is just a piece of wire.
+function tidy(network, group) {
+  const at = locate(network, group.id);
+  if (!at) return;
+  if (group.branches.length === 1) at.series.items.splice(at.index, 1, ...group.branches[0].items);
+  else if (group.branches.length === 0) at.series.items.splice(at.index, 1);
+}
+
+function removeBranch(network, seriesId) {
+  const found = findSeries(network, seriesId);
+  const group = found?.groups.at(-1);
+  if (!group) return false;
+  group.branches.splice(group.branches.indexOf(found.series), 1);
+  tidy(network, group);
+  return true;
+}
+
+function removeItem(network, id) {
+  const at = locate(network, id);
+  if (!at) return null;
+  at.series.items.splice(at.index, 1);
+  if (at.group && at.series.items.length === 0) removeBranch(network, at.series.id);
+  return at.item;
+}
+
+function moveItem(from, id, to, seriesId, index) {
+  const at = locate(from, id);
+  if (!at || canInsert(to, seriesId, index)) return false;
+  if (at.item.type === 'fork') return false;
+  if (from === to && isGroup(at.item) && findSeries(to, seriesId).groups.includes(at.item)) return false;
+  if (from === to && at.series.id === seriesId && (index === at.index || index === at.index + 1)) return true;
+  // The copy goes in first, so that closing an empty branch cannot take the target away.
+  const marker = { ...at.item };
+  insertItem(to, seriesId, index, marker);
+  const goneId = uid();
+  at.item.id = goneId;
+  removeItem(from, goneId);
+  return true;
+}
+
+function copyOf(item) {
+  const copy = structuredClone(item);
+  const renew = (i) => {
+    i.id = uid();
+    if (isGroup(i)) for (const b of i.branches) { b.id = uid(); b.items.forEach(renew); }
+  };
+  renew(copy);
+  return copy;
+}
+
+function copyOfNetwork(network) {
+  const { items } = network.rung;
+  return { id: uid(), title: network.title, comment: network.comment, rung: newSeries(items.map(copyOf)) };
+}
+
+// Reading a saved file. Unknown fields are dropped, so a file can only hold
+// what the editor itself could have written.
+const text = (value, max = 200) => (value === undefined || value === null ? '' : String(value).slice(0, max));
+const list = (value) => (Array.isArray(value) ? value.filter((v) => v && typeof v === 'object') : []);
+const whole = (value, min, max, other) => (Number.isInteger(value) && value >= min && value <= max ? value : other);
+
+function readProject(json) {
+  let raw;
+  try { raw = JSON.parse(json); } catch { throw new Error('This file is not a project of this program.'); }
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.blocks) || !Number.isInteger(raw.format)) throw new Error('This file is not a project of this program.');
+  if (raw.format > FORMAT) throw new Error('This project was saved by a newer version of the program.');
+
+  const ids = new Set();
+  const id = (value) => {
+    let out = typeof value === 'string' && /^\w{1,20}$/.test(value) && !ids.has(value) ? value : uid();
+    while (ids.has(out)) out = uid();
+    ids.add(out);
+    return out;
+  };
+  const readSeries = (s, inParallel, depth) => {
+    if (depth > 20) throw new Error('This project has branches nested too deeply.');
+    const out = { id: id(s?.id), items: [] };
+    for (const item of list(s?.items)) {
+      if (isGroup(item)) {
+        if (item.type === 'fork' && inParallel) continue;
+        const branches = list(item.branches);
+        if (branches.length < 2) continue;
+        out.items.push({ id: id(item.id), type: item.type, branches: branches.map((b) => readSeries(b, inParallel || item.type === 'parallel', depth + 1)) });
+        if (item.type === 'fork') break;
+      } else {
+        if (!isInstruction(item.type)) throw new Error(`This project uses an unknown instruction: ${text(item.type, 40)}.`);
+        const args = {};
+        for (const { name } of INSTRUCTIONS[item.type].args) args[name] = text(item.args?.[name]);
+        out.items.push(defaults({ id: id(item.id), type: item.type, args, dataType: item.dataType, op: item.op, instance: text(item.instance, 60), fc: text(item.fc, 20) }));
+      }
+    }
+    return out;
+  };
+
+  const blocks = [];
+  for (const b of list(raw.blocks)) {
+    const kind = b.kind === 'FC' ? 'FC' : 'OB';
+    const number = whole(b.number, 1, 65535, 0);
+    if (!number || (kind === 'OB' && number !== 1 && number !== 100) || blocks.some((o) => o.kind === kind && o.number === number)) continue;
+    const networks = list(b.networks).map((n) => ({ id: id(n.id), title: text(n.title), comment: text(n.comment, 2000), rung: readSeries(n.rung, false, 0) }));
+    blocks.push({ id: id(b.id), kind, number, name: text(b.name, 60), networks: networks.length ? networks : [newNetwork()] });
+  }
+  if (!blocks.some((b) => b.kind === 'OB' && b.number === 1)) throw new Error('This project has no main block OB1.');
+
+  const io = {};
+  for (const [address, entry] of Object.entries(raw.io && typeof raw.io === 'object' ? raw.io : {})) {
+    if (/^[01]\.[0-7]$/.test(address) && entry && typeof entry === 'object') io[address] = { mode: entry.mode === 'button' ? 'button' : 'switch', nc: entry.nc === true };
+  }
+  return {
+    format: FORMAT,
+    name: text(raw.name, 80) || 'Project',
+    about: text(raw.about, 4000),
+    cycleMs: whole(raw.cycleMs, 1, 1000, 10),
+    retainBytes: whole(raw.retainBytes, 0, 8192, 0),
+    clock: raw.clock !== false,
+    tags: list(raw.tags).map((t) => ({ name: text(t.name, 60), type: Object.hasOwn(TYPES, t.type) ? t.type : 'Bool', address: text(t.address, 20), comment: text(t.comment) })),
+    io,
+    blocks,
+  };
+}
+
+// The part of a project that the controller runs, without titles and comments.
+function programText(project) {
+  const strip = (series) => series.items.map((i) => (isGroup(i) ? { t: i.type, b: i.branches.map(strip) } : { ...i, id: undefined }));
+  return JSON.stringify([
+    project.cycleMs, project.retainBytes, project.clock,
+    project.tags.map((t) => [t.name, t.type, t.address]),
+    project.blocks.map((b) => [b.kind, b.number, b.networks.map((n) => strip(n.rung))]),
+  ]);
+}
+
+const sameProgram = (a, b) => programText(a) === programText(b);
+return { FORMAT, newSeries, newNetwork, isGroup, newProject, newFc, newStartup, blockLabel, itemsOf, allItems, nextInstanceName, makeItem, retype, locate, findSeries, canInsert, insertItem, addParallel, addBranch, addOutputBranch, removeBranch, removeItem, moveItem, copyOf, copyOfNetwork, readProject, programText, sameProgram };
+})();
+
+// src/core/compile.js
+const module5 = (() => {
+// Turns a project into a program the controller can run, or explains why not.
+// The result shares nothing with the project, so later edits change nothing
+// in a controller that is already loaded.
+
+const { INSTRUCTIONS, argType, canEndRung } = module1;
+const { addressText, checkTagName, fitsSize, parseAddress, resolveOperand } = module3;
+const { allItems, blockLabel, isGroup, programText } = module4;
+const { TYPES } = module2;
+
+// What a CPU 1214C has on board, plus one analog output board.
+const TERMINALS = {
+  I: { bits: 14, analog: [64, 67], text: 'Inputs on board are %I0.0 to %I1.5, %IW64 and %IW66.' },
+  Q: { bits: 10, analog: [80, 81], text: 'Outputs on board are %Q0.0 to %Q1.1 and %QW80.' },
+};
+
+const refText = (r) => addressText({ area: r.area, byte: r.byte, bit: r.bit, size: { 1: 'X', 8: 'B', 16: 'W', 32: 'D' }[TYPES[r.type].bits] });
+
+function compile(project) {
+  const messages = [];
+  const say = (level, text, at = {}) => messages.push({ level, text, ...at });
+
+  project.tags.forEach((tag, index) => {
+    const wrong = checkTagName(tag.name, project.tags.slice(0, index));
+    const address = parseAddress(tag.address);
+    const at = { tag: index, where: 'Tag table' };
+    if (wrong) say('error', wrong, at);
+    if (!address) say('error', `Tag ${tag.name || index + 1} has no valid address${tag.address ? `: ${tag.address}` : ''}.`, at);
+    else if (!fitsSize(address, tag.type)) say('error', `Tag ${tag.name}: ${addressText(address)} does not have the size of ${tag.type}.`, at);
+  });
+
+  // Timers and counters come into being by being used.
+  const instances = {};
+  const users = new Map();
+  for (const { block, network, item } of allItems(project)) {
+    const kind = INSTRUCTIONS[item.type]?.instance;
+    if (!kind) continue;
+    const at = place(block, network, item, 'instance');
+    const name = item.instance.trim();
+    const wrong = name ? checkTagName(name, []) : `This ${kind} needs a name.`;
+    if (wrong) { say('error', wrong, at); continue; }
+    if (project.tags.some((t) => t.name.toLowerCase() === name.toLowerCase())) { say('error', `${name} is the name of a tag, so the ${kind} needs another one.`, at); continue; }
+    const first = users.get(name.toLowerCase());
+    if (!first) {
+      users.set(name.toLowerCase(), { name, kind, count: 1, at });
+      instances[name] = kind;
+    } else if (first.kind !== kind) say('error', `${name} is used as a timer and as a counter.`, at);
+    else first.count++;
+  }
+  for (const { name, kind, count, at } of users.values()) {
+    if (count > 1) say('warning', `The ${kind} ${name} is used by ${count} boxes. They disturb each other.`, at);
+  }
+
+  const context = { tags: project.tags, instances };
+  const writes = [];
+  const edges = new Map();
+  const calls = new Map(project.blocks.map((b) => [blockLabel(b), []]));
+
+  function argument(item, arg, at) {
+    const text = item.args[arg.name];
+    if (!text.trim() && arg.optional) return null;
+    const want = argType(item, arg);
+    const here = { ...at, arg: arg.name };
+    const ref = resolveOperand(text, context, want, arg.dir === 'in' ? 'in' : 'out');
+    if (ref.error) {
+      const more = ref.undefinedTag ? { undefinedTag: ref.undefinedTag, wantType: want, direction: arg.dir } : {};
+      const pin = arg.name === 'operand' ? '' : arg.name === 'edge' ? 'Edge memory bit: ' : `${arg.name}: `;
+      say('error', pin + ref.error, { ...here, ...more });
+      return null;
+    }
+    if (arg.dir === 'edge') {
+      if (ref.area !== 'M') { say('error', `${text} cannot remember an edge. Use a bit of memory (M).`, here); return null; }
+      const key = refText(ref);
+      if (!edges.has(key)) edges.set(key, []);
+      edges.get(key).push(here);
+    } else if (arg.dir === 'out') writes.push({ ref, coil: item.type, at: here });
+    checkTerminal(ref, here);
+    return ref;
+  }
+
+  function checkTerminal(ref, at) {
+    const board = TERMINALS[ref.area];
+    if (!board || ref.kind !== 'memory') return;
+    const last = ref.byte + Math.ceil(TYPES[ref.type].bits / 8) - 1;
+    const digital = ref.type === 'Bool' ? ref.byte * 8 + ref.bit < board.bits : last <= 1;
+    const analog = ref.byte >= board.analog[0] && last <= board.analog[1];
+    if (!digital && !analog) say('warning', `${refText(ref)} has no terminal on this controller. ${board.text}`, at);
+  }
+
+  function compileSeries(series, block, network, mustEnd) {
+    const nodes = [];
+    series.items.forEach((item, index) => {
+      const at = place(block, network, item);
+      const last = index === series.items.length - 1;
+      if (isGroup(item)) {
+        for (const branch of item.branches) {
+          if (!branch.items.length) say('error', item.type === 'fork' ? 'This output branch is empty.' : 'This parallel branch is empty, which would bridge the elements beside it.', { ...at, item: branch.id });
+        }
+        if (item.type === 'parallel' && last && mustEnd) say('error', 'The rung must end in a coil or a box behind the parallel branch.', at);
+        nodes.push({ id: item.id, type: item.type, branches: item.branches.map((b) => ({ id: b.id, nodes: compileSeries(b, block, network, item.type === 'fork') })) });
+        return;
+      }
+      if (last && mustEnd && !canEndRung(item.type)) say('error', 'The rung must end in a coil or a box.', at);
+      const refs = {};
+      for (const arg of INSTRUCTIONS[item.type].args) refs[arg.name] = argument(item, arg, at);
+      const node = { id: item.id, type: item.type, refs, dataType: item.dataType, op: item.op };
+      if (item.instance) node.instance = users.get(item.instance.trim().toLowerCase())?.name;
+      if (item.type === 'CALL') {
+        node.fc = item.fc;
+        if (!item.fc) say('error', 'Choose the function to call.', { ...at, arg: 'fc' });
+        else if (!project.blocks.some((b) => b.kind === 'FC' && blockLabel(b) === item.fc)) say('error', `${item.fc} does not exist.`, { ...at, arg: 'fc' });
+        else calls.get(blockLabel(block)).push(item.fc);
+      }
+      nodes.push(node);
+    });
+    return nodes;
+  }
+
+  const blocks = {};
+  for (const block of project.blocks) {
+    blocks[blockLabel(block)] = {
+      label: blockLabel(block),
+      networks: block.networks.map((n, i) => ({ id: n.id, number: i + 1, rung: { id: n.rung.id, nodes: compileSeries(n.rung, block, n, true) } })),
+    };
+  }
+
+  checkWrites();
+  checkCalls();
+
+  const order = { error: 0, warning: 1 };
+  messages.sort((a, b) => order[a.level] - order[b.level]);
+  const ok = !messages.some((m) => m.level === 'error');
+  const program = ok ? { cycleMs: project.cycleMs, retainBytes: project.retainBytes, clock: project.clock, tags: structuredClone(project.tags), instances, blocks, text: programText(project) } : null;
+  return { ok, messages, program };
+
+  function checkWrites() {
+    const range = (r) => { const start = r.byte * 8 + (r.type === 'Bool' ? r.bit : 0); return [start, start + TYPES[r.type].bits]; };
+    const byAddress = new Map();
+    for (const w of writes) {
+      const key = refText(w.ref);
+      if (!byAddress.has(key)) byAddress.set(key, []);
+      byAddress.get(key).push(w);
+      if (project.clock && w.ref.area === 'M' && w.ref.byte <= 1) say('warning', `${key} belongs to the clock and system bytes %MB0 and %MB1, which the controller writes itself.`, w.at);
+    }
+    for (const [key, list] of byAddress) {
+      const coils = list.filter((w) => w.coil === 'COIL' || w.coil === 'NCOIL');
+      const others = list.filter((w) => ['S', 'R', 'SR', 'RS'].includes(w.coil));
+      if (coils.length > 1) say('warning', `${key} is written by ${coils.length} coils. Only the last one counts.`, coils[1].at);
+      else if (coils.length && others.length) say('warning', `${key} is written by a coil and by set or reset. The coil overwrites the stored state in every scan.`, others[0].at);
+    }
+    const keys = [...byAddress.values()].map((l) => l[0]);
+    for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
+      const [a, b] = [keys[i], keys[j]];
+      if (a.ref.area !== b.ref.area) continue;
+      const [a0, a1] = range(a.ref);
+      const [b0, b1] = range(b.ref);
+      if (a0 < b1 && b0 < a1) say('warning', `${refText(a.ref)} and ${refText(b.ref)} overlap in memory: writing one changes the other.`, b.at);
+    }
+    for (const [key, list] of edges) {
+      if (list.length > 1) say('warning', `The edge memory bit ${key} is used more than once, so the later edges are lost.`, list[1]);
+      const { byte, bit } = parseAddress(key);
+      const bitAt = byte * 8 + bit;
+      const writer = writes.find((w) => w.ref.area === 'M' && range(w.ref)[0] <= bitAt && bitAt < range(w.ref)[1]);
+      if (writer) say('warning', `The edge memory bit ${key} is also written elsewhere, which disturbs the edge.`, writer.at);
+    }
+  }
+
+  function checkCalls() {
+    const reached = new Set();
+    const looped = new Set();
+    const walk = (label, path) => {
+      if (path.includes(label)) { path.slice(path.indexOf(label)).forEach((l) => looped.add(l)); return; }
+      if (reached.has(label)) return;
+      for (const next of calls.get(label) ?? []) walk(next, [...path, label]);
+      reached.add(label);
+    };
+    for (const b of project.blocks) walk(blockLabel(b), []);
+    if (looped.size) say('error', `${[...looped].join(' and ')} calls itself. A function cannot be inside its own call.`, { block: project.blocks.find((b) => looped.has(blockLabel(b))).id, where: [...looped][0] });
+    const called = new Set([...calls.values()].flat());
+    for (const b of project.blocks) {
+      if (b.kind === 'FC' && !called.has(blockLabel(b))) say('warning', `${blockLabel(b)} is never called, so its networks do not run.`, { block: b.id, where: blockLabel(b) });
+    }
+  }
+
+  function place(block, network, item, arg) {
+    const at = { block: block.id, where: `${blockLabel(block)}, network ${block.networks.indexOf(network) + 1}`, network: network.id, item: item.id };
+    return arg ? { ...at, arg } : at;
+  }
+}
+return { compile };
+})();
+
+// src/core/timers.js
+const module6 = (() => {
+// IEC timers and counters. "now" is the clock of the controller in ms.
+
+const newTimer = () => ({ kind: 'timer', IN: false, PT: 0, Q: false, ET: 0, start: 0, base: 0, running: false, mode: '' });
+const newCounter = () => ({ kind: 'counter', CV: 0, PV: 0, QU: false, QD: true, up: false, down: false });
+
+// Brings Q and ET up to date. This happens when the box runs and whenever
+// the program reads Timer.Q or Timer.ET.
+function updateTimer(t, now) {
+  if (!t.running) return;
+  t.ET = Math.min(t.base + now - t.start, t.PT);
+  const over = t.ET >= t.PT;
+  if (t.mode === 'TON' || t.mode === 'TONR') t.Q = over;
+  else t.Q = !over;
+  if (over && t.mode !== 'TON' && t.mode !== 'TONR') {
+    t.running = false;
+    if (t.mode === 'TP' && !t.IN) t.ET = 0;
+  }
+}
+
+function begin(t, now, PT) {
+  t.PT = Math.max(PT, 0);
+  t.start = now;
+  t.running = true;
+}
+
+function runTimer(t, mode, IN, PT, now, R = false) {
+  const rose = IN && !t.IN;
+  const fell = !IN && t.IN;
+  t.mode = mode;
+  if (mode === 'TON') {
+    if (rose) begin(t, now, PT);
+    if (!IN) Object.assign(t, { running: false, ET: 0, Q: false });
+  } else if (mode === 'TOF') {
+    if (IN) Object.assign(t, { running: false, ET: 0, Q: true });
+    else if (fell) begin(t, now, PT);
+  } else if (mode === 'TP') {
+    updateTimer(t, now);
+    if (rose && !t.running) begin(t, now, PT);
+    if (!IN && !t.running) t.ET = 0;
+  } else {
+    if (R) Object.assign(t, { running: false, ET: 0, base: 0, Q: false });
+    else if (IN && !t.running) { t.base = t.ET; begin(t, now, PT); }
+    else if (fell && t.running) { updateTimer(t, now); t.running = false; }
+  }
+  t.IN = IN;
+  updateTimer(t, now);
+  return t.Q;
+}
+
+const MAX = 32767;
+const MIN = -32768;
+
+function runCounter(c, { up = false, down = false, R = false, LD = false, PV }) {
+  const rose = up && !c.up;
+  const fell = down && !c.down;
+  c.up = up;
+  c.down = down;
+  c.PV = PV;
+  if (R) c.CV = 0;
+  else if (LD) c.CV = PV;
+  else if (rose !== fell) c.CV = rose ? Math.min(c.CV + 1, MAX) : Math.max(c.CV - 1, MIN);
+  c.QU = c.CV >= PV;
+  c.QD = c.CV <= 0;
+}
+return { newTimer, newCounter, updateTimer, runTimer, runCounter };
+})();
+
+// src/core/execute.js
+const module7 = (() => {
+// What each instruction does when a scan reaches it. Every function gets the
+// machine m, the compiled node n and the power in front of it, and returns
+// the power behind it.
+
+const { runCounter, runTimer } = module6;
+const { TYPES, wrap } = module2;
+
+const COMPARE = {
+  '==': (a, b) => a === b, '<>': (a, b) => a !== b,
+  '>=': (a, b) => a >= b, '<=': (a, b) => a <= b,
+  '>': (a, b) => a > b, '<': (a, b) => a < b,
+};
+
+// Rounds halves to the even neighbour, like the instruction ROUND.
+function round(value) {
+  const low = Math.floor(value);
+  const rest = value - low;
+  if (rest !== 0.5) return Math.round(value);
+  return low % 2 === 0 ? low : low + 1;
+}
+
+const fits = (type, value) => (type === 'Real' ? Number.isFinite(Math.fround(value)) : value >= TYPES[type].min && value <= TYPES[type].max);
+
+const ARITHMETIC = {
+  ADD: (a, b) => a + b,
+  SUB: (a, b) => a - b,
+  MUL: (a, b) => a * b,
+  DIV: (a, b, type) => (type === 'Real' ? a / b : Math.trunc(a / b)),
+  MOD: (a, b) => a % b,
+};
+
+function arithmetic(m, n, power) {
+  if (!power) return false;
+  const a = m.read(n.refs.IN1);
+  const b = m.read(n.refs.IN2);
+  if (b === 0 && n.dataType !== 'Real' && (n.type === 'DIV' || n.type === 'MOD')) {
+    m.write(n.refs.OUT, 0);
+    return false;
+  }
+  const exact = ARITHMETIC[n.type](a, b, n.dataType);
+  // The product of two DInt values can lose its low bits as a plain number.
+  m.write(n.refs.OUT, n.type === 'MUL' && n.dataType !== 'Real' ? wrap(n.dataType, Math.imul(a, b)) : wrap(n.dataType, exact));
+  return fits(n.dataType, exact);
+}
+
+const contact = (test) => (m, n, power) => test(m.read(n.refs.operand)) && power;
+const edge = (rising) => (m, n, power) => {
+  const now = m.read(n.refs.operand);
+  const before = m.read(n.refs.edge);
+  m.write(n.refs.edge, now);
+  return power && now !== before && now === rising;
+};
+const trigger = (rising) => (m, n, power) => {
+  const before = m.read(n.refs.edge);
+  m.write(n.refs.edge, power);
+  return power !== before && power === rising;
+};
+const timer = (m, n, power) => {
+  const t = m.instance(n.instance);
+  const q = runTimer(t, n.type, power, m.read(n.refs.PT), m.time, m.readOr(n.refs.R, false));
+  m.writeIf(n.refs.ET, t.ET);
+  return q;
+};
+const counter = (inputs, q) => (m, n, power) => {
+  const c = m.instance(n.instance);
+  runCounter(c, { ...inputs(power, m, n), R: m.readOr(n.refs.R, false), LD: m.readOr(n.refs.LD, false), PV: m.read(n.refs.PV) });
+  m.writeIf(n.refs.CV, c.CV);
+  m.writeIf(n.refs.QD, c.QD);
+  return c[q];
+};
+
+const EXECUTE = {
+  NO: contact((bit) => bit),
+  NC: contact((bit) => !bit),
+  NOT: (m, n, power) => !power,
+  P: edge(true),
+  N: edge(false),
+  P_TRIG: trigger(true),
+  N_TRIG: trigger(false),
+  COIL: (m, n, power) => { m.write(n.refs.operand, power); return power; },
+  NCOIL: (m, n, power) => { m.write(n.refs.operand, !power); return power; },
+  S: (m, n, power) => { if (power) m.write(n.refs.operand, true); return power; },
+  R: (m, n, power) => { if (power) m.write(n.refs.operand, false); return power; },
+  SR: (m, n, power) => {
+    if (power) m.write(n.refs.operand, true);
+    if (m.read(n.refs.R1)) m.write(n.refs.operand, false);
+    return m.read(n.refs.operand);
+  },
+  RS: (m, n, power) => {
+    if (power) m.write(n.refs.operand, false);
+    if (m.read(n.refs.S1)) m.write(n.refs.operand, true);
+    return m.read(n.refs.operand);
+  },
+  TON: timer, TOF: timer, TP: timer, TONR: timer,
+  CTU: counter((up) => ({ up }), 'QU'),
+  CTD: counter((down) => ({ down }), 'QD'),
+  CTUD: counter((up, m, n) => ({ up, down: m.readOr(n.refs.CD, false) }), 'QU'),
+  CMP: (m, n, power) => COMPARE[n.op](m.read(n.refs.IN1), m.read(n.refs.IN2)) && power,
+  IN_RANGE: (m, n, power) => {
+    const value = m.read(n.refs.VAL);
+    return power && value >= m.read(n.refs.MIN) && value <= m.read(n.refs.MAX);
+  },
+  MOVE: (m, n, power) => { if (power) m.write(n.refs.OUT, m.read(n.refs.IN)); return power; },
+  ADD: arithmetic, SUB: arithmetic, MUL: arithmetic, DIV: arithmetic, MOD: arithmetic,
+  NORM_X: (m, n, power) => {
+    if (!power) return false;
+    const [min, max] = [m.read(n.refs.MIN), m.read(n.refs.MAX)];
+    if (!(min < max)) return false;
+    m.write(n.refs.OUT, wrap('Real', (m.read(n.refs.VALUE) - min) / (max - min)));
+    return true;
+  },
+  SCALE_X: (m, n, power) => {
+    if (!power) return false;
+    const [min, max] = [m.read(n.refs.MIN), m.read(n.refs.MAX)];
+    if (!(min < max)) return false;
+    const exact = m.read(n.refs.VALUE) * (max - min) + min;
+    const value = n.dataType === 'Real' ? exact : round(exact);
+    m.write(n.refs.OUT, wrap(n.dataType, value));
+    return fits(n.dataType, value);
+  },
+};
+return { EXECUTE };
+})();
+
+// src/core/memory.js
+const module8 = (() => {
+// One memory area of the controller. Words are stored with the high byte first.
+
+const { wrap } = module2;
+
+class Memory {
+  constructor(size) {
+    this.bytes = new Uint8Array(size);
+    this.view = new DataView(this.bytes.buffer);
+  }
+
+  read(type, byte, bit) {
+    switch (type) {
+      case 'Bool': return Boolean((this.bytes[byte] >> bit) & 1);
+      case 'Byte': return this.bytes[byte];
+      case 'Word': return this.view.getUint16(byte);
+      case 'Int': return this.view.getInt16(byte);
+      case 'DWord': return this.view.getUint32(byte);
+      case 'Real': return this.view.getFloat32(byte);
+      default: return this.view.getInt32(byte);
+    }
+  }
+
+  write(type, byte, bit, value) {
+    const v = wrap(type, value);
+    switch (type) {
+      case 'Bool':
+        if (v) this.bytes[byte] |= 1 << bit;
+        else this.bytes[byte] &= ~(1 << bit);
+        break;
+      case 'Byte': this.bytes[byte] = v; break;
+      case 'Word': case 'Int': this.view.setUint16(byte, v & 0xffff); break;
+      case 'Real': this.view.setFloat32(byte, v); break;
+      default: this.view.setInt32(byte, v | 0);
+    }
+  }
+
+  clear(from = 0) {
+    this.bytes.fill(0, from);
+  }
+
+  copyFrom(other) {
+    this.bytes.set(other.bytes);
+  }
+}
+return { Memory };
+})();
+
+// src/core/cpu.js
+const module9 = (() => {
+// The controller: memory, operating states and the scan cycle.
+//
+// One scan is: read the input terminals into the process image, work through
+// OB1 network by network, copy the process image of the outputs to the
+// terminals. The clock then moves on by the cycle time.
+
+const { EXECUTE } = module7;
+const { Memory } = module8;
+const { AREAS, resolveOperand } = module3;
+const { newCounter, newTimer, updateTimer } = module6;
+const { convert } = module2;
+
+const ANALOG_MAX = 27648;
+const CLOCK_PERIODS = [100, 200, 400, 500, 800, 1000, 1600, 2000];
+
+class Cpu {
+  constructor() {
+    this.state = 'STOP';
+    this.program = null;
+    this.time = 0;
+    this.scanCount = 0;
+    this.areas = { I: new Memory(AREAS.I.size), Q: new Memory(AREAS.Q.size), M: new Memory(AREAS.M.size) };
+    this.terminals = { I: new Memory(AREAS.I.size), Q: new Memory(AREAS.Q.size) };
+    this.instances = {};
+    this.flow = new Map();
+    this.position = null;
+    this.work = null;
+  }
+
+  // Terminals, as seen from outside.
+  setInput(byte, bit, on) { this.terminals.I.write('Bool', byte, bit, on); }
+  input(byte, bit) { return this.terminals.I.read('Bool', byte, bit); }
+  output(byte, bit) { return this.terminals.Q.read('Bool', byte, bit); }
+  setAnalog(channel, value) { this.terminals.I.write('Int', 64 + channel * 2, 0, Math.max(0, Math.min(ANALOG_MAX, Math.round(value)))); }
+  analogIn(channel) { return this.terminals.I.read('Int', 64 + channel * 2, 0); }
+  analogOut() { return this.terminals.Q.read('Int', 80, 0); }
+
+  download(program) {
+    if (this.state !== 'STOP') throw new Error('The program can only be loaded in STOP.');
+    this.program = program;
+    this.flow = new Map();
+    const old = this.instances;
+    this.instances = {};
+    for (const [name, kind] of Object.entries(program.instances)) {
+      this.instances[name] = old[name]?.kind === kind ? old[name] : kind === 'timer' ? newTimer() : newCounter();
+    }
+  }
+
+  // Warm restart: everything that is not retentive starts from zero.
+  run() {
+    if (!this.program || this.state !== 'STOP') return false;
+    this.areas.I.clear();
+    this.areas.Q.clear();
+    this.areas.M.clear(this.program.retainBytes);
+    for (const [name, kind] of Object.entries(this.program.instances)) this.instances[name] = kind === 'timer' ? newTimer() : newCounter();
+    this.scanCount = 0;
+    this.flow = new Map();
+    this.state = 'STARTUP';
+    this.systemBytes();
+    const startup = this.program.blocks.OB100;
+    if (startup) for (const _ of this.runBlock(startup)) { /* the startup block runs through */ }
+    this.state = 'RUN';
+    this.position = null;
+    this.work = null;
+    return true;
+  }
+
+  stop() {
+    this.state = 'STOP';
+    this.work = null;
+    this.position = null;
+    this.terminals.Q.clear();
+  }
+
+  memoryReset() {
+    this.stop();
+    for (const area of Object.values(this.areas)) area.clear();
+    for (const [name, i] of Object.entries(this.instances)) this.instances[name] = i.kind === 'timer' ? newTimer() : newCounter();
+    this.flow = new Map();
+  }
+
+  // Runs to the end of the scan, whether it starts one or finishes one.
+  scan() {
+    if (this.state !== 'RUN') return false;
+    this.finishScan();
+    return true;
+  }
+
+  finishScan() {
+    if (this.state !== 'RUN') return;
+    this.work ??= this.cycle();
+    while (!this.work.next().done) { /* next network */ }
+    this.work = null;
+    this.position = null;
+  }
+
+  // Runs one network and says which one it was. Returns null once the
+  // outputs have been written and the scan is over.
+  stepNetwork() {
+    if (this.state !== 'RUN') return null;
+    this.work ??= this.cycle();
+    const { value, done } = this.work.next();
+    this.position = done ? null : value;
+    if (done) this.work = null;
+    return this.position;
+  }
+
+  * cycle() {
+    this.areas.I.copyFrom(this.terminals.I);
+    this.systemBytes();
+    this.flow = new Map();
+    yield* this.runBlock(this.program.blocks.OB1);
+    this.terminals.Q.copyFrom(this.areas.Q);
+    this.time += this.program.cycleMs;
+    this.scanCount++;
+  }
+
+  systemBytes() {
+    if (!this.program.clock) return;
+    let clock = 0;
+    CLOCK_PERIODS.forEach((period, bit) => { if (this.time % period < period / 2) clock |= 1 << bit; });
+    this.areas.M.write('Byte', 0, 0, clock);
+    this.areas.M.write('Byte', 1, 0, this.scanCount === 0 ? 0b101 : 0b100);
+  }
+
+  * runBlock(block) {
+    for (const network of block.networks) {
+      yield* this.runSeries(network.rung, true);
+      yield { block: block.label, network: network.id, number: network.number };
+    }
+  }
+
+  * runSeries(series, power) {
+    this.flow.set(series.id, power);
+    for (const node of series.nodes) {
+      const before = power;
+      if (node.branches) {
+        let joined = false;
+        for (const branch of node.branches) joined = (yield* this.runSeries(branch, before)) || joined;
+        power = joined;
+      } else if (node.type === 'CALL') {
+        if (power) yield* this.runBlock(this.program.blocks[node.fc]);
+      } else power = EXECUTE[node.type](this, node, power);
+      this.flow.set(node.id, { in: before, out: power });
+    }
+    return power;
+  }
+
+  // Access for the instructions.
+  instance(name) { return this.instances[name]; }
+
+  read(ref) {
+    if (ref.kind === 'constant') return ref.value;
+    if (ref.kind === 'member') {
+      const i = this.instances[ref.instance];
+      if (i.kind === 'timer' && (ref.member === 'Q' || ref.member === 'ET')) updateTimer(i, this.time);
+      return convert(i[ref.member], ref.type, ref.want);
+    }
+    return convert(this.areas[ref.area].read(ref.type, ref.byte, ref.bit), ref.type, ref.want);
+  }
+
+  write(ref, value) {
+    this.areas[ref.area].write(ref.type, ref.byte, ref.bit, convert(value, ref.want, ref.type));
+  }
+
+  readOr(ref, other) { return ref ? this.read(ref) : other; }
+  writeIf(ref, value) { if (ref) this.write(ref, value); }
+
+  // Reading and writing from outside, for displays and tests. Reading a timer
+  // this way works on a copy, so watching never changes what the program does.
+  peekRef(ref) {
+    if (ref.kind === 'constant') return ref.value;
+    if (ref.kind === 'member') {
+      const i = { ...this.instances[ref.instance] };
+      if (i.kind === 'timer' && this.state === 'RUN') updateTimer(i, this.time);
+      return i[ref.member];
+    }
+    return this.areas[ref.area].read(ref.type, ref.byte, ref.bit);
+  }
+
+  peek(text, type = 'Bool') {
+    const ref = resolveOperand(text, { tags: this.program?.tags, instances: this.program?.instances }, type);
+    if (ref.error) throw new Error(ref.error);
+    return this.peekRef(ref);
+  }
+
+  poke(text, type, value) {
+    const ref = resolveOperand(text, { tags: this.program?.tags, instances: {} }, type, 'out');
+    if (ref.error) throw new Error(ref.error);
+    this.write(ref, value);
+  }
+}
+return { ANALOG_MAX, Cpu };
+})();
+
+// src/core/rungs.js
+const module10 = (() => {
+// Short notation for rungs, used by the example projects and the tests:
+//   network([or([['NO', 'Start']], [['NO', 'Motor']]), ['NC', 'Stop'], ['COIL', 'Motor']])
+
+const { makeItem, newNetwork, newSeries } = module4;
+
+function element([type, spec = {}]) {
+  const item = makeItem(type);
+  const given = typeof spec === 'string' ? { operand: spec } : spec;
+  for (const [key, value] of Object.entries(given)) {
+    if (key in item.args) item.args[key] = value;
+    else if (key in item) item[key] = value;
+    else throw new Error(`${type} has no ${key}`);
+  }
+  return item;
+}
+
+const series = (list) => newSeries(list.map((e) => (Array.isArray(e) ? element(e) : e)));
+const group = (type, branches) => ({ id: `${type}${Math.random().toString(36).slice(2, 10)}`, type, branches: branches.map(series) });
+
+const or = (...branches) => group('parallel', branches);
+const out = (...branches) => group('fork', branches);
+
+function network(list, title = '', comment = '') {
+  return Object.assign(newNetwork(), { title, comment, rung: series(list) });
+}
+return { or, out, network };
+})();
+
+// src/core/examples.js
+const module11 = (() => {
+// The projects behind "Examples". Each one shows a piece of everyday practice
+// and says in its description what to try.
+
+const { newFc, newProject, newStartup } = module4;
+const { network, or, out } = module10;
+
+const BUTTON = { mode: 'button', nc: false };
+const BREAK = { mode: 'button', nc: true };
+const SWITCH = { mode: 'switch', nc: false };
+const CLOSED = { mode: 'switch', nc: true };
+
+function project(name, about, io, tags, networks) {
+  const p = newProject(name);
+  p.about = about;
+  p.io = io;
+  p.tags = tags.map(([tagName, address, type, comment = '']) => ({ name: tagName, address, type, comment }));
+  p.blocks[0].networks = networks.map(([title, comment, rung]) => network(rung, title, comment));
+  return p;
+}
+
+const EXAMPLES = [
+  {
+    id: 'motor',
+    title: 'Motor with start and stop',
+    text: 'Seal-in circuit, break contact for stop, overload relay',
+    make: () => project('Motor with start and stop',
+      'Start holds itself through the contact of the motor. Stop and the overload relay are break contacts: they give 1 at rest, so a broken wire stops the motor too.\n\nTry this:\n1. Press Start, then Stop.\n2. While the motor runs, open the overload relay and close it again. The motor stays off.\n3. Press Start and Stop together. Stop wins. Which contact decides that?',
+      { '0.0': BUTTON, '0.1': BREAK, '0.2': CLOSED },
+      [['Start', '%I0.0', 'Bool', 'Push button, make contact'], ['Stop', '%I0.1', 'Bool', 'Push button, break contact: 1 at rest'], ['Overload OK', '%I0.2', 'Bool', 'Overload relay, 1 while in order'], ['Motor', '%Q0.0', 'Bool', 'Contactor K1'], ['Lamp ready', '%Q0.1', 'Bool', ''], ['Lamp fault', '%Q0.2', 'Bool', '']],
+      [
+        ['Motor contactor', 'The contact Motor in the lower branch keeps the rung alive after Start is released.', [or([['NO', 'Start']], [['NO', 'Motor']]), ['NO', 'Stop'], ['NO', 'Overload OK'], ['COIL', 'Motor']]],
+        ['Lamps', '', [out([['NC', 'Motor'], ['NO', 'Stop'], ['NO', 'Overload OK'], ['COIL', 'Lamp ready']], [['NC', 'Overload OK'], ['COIL', 'Lamp fault']])]],
+      ]),
+  },
+  {
+    id: 'star-delta',
+    title: 'Star-delta starter',
+    text: 'Two timers in a row, interlocked contactors',
+    make: () => project('Star-delta starter',
+      'The motor starts in star for 5 seconds. Then both contactors are off for 60 ms, so the star contactor can open before the delta contactor closes. Each contactor also locks out the other one.\n\nTry this:\n1. Press Start and watch the timer in network 2.\n2. Set the speed to 0.1x or step through single scans to see the pause.\n3. Change the time on Star time while the program is running and load it.',
+      { '0.0': BUTTON, '0.1': BREAK, '0.2': CLOSED },
+      [['Start', '%I0.0', 'Bool'], ['Stop', '%I0.1', 'Bool', 'Break contact'], ['Overload OK', '%I0.2', 'Bool', '1 while in order'], ['K1 main', '%Q0.0', 'Bool'], ['K2 star', '%Q0.1', 'Bool'], ['K3 delta', '%Q0.2', 'Bool'], ['Star over', '%M10.0', 'Bool'], ['Pause over', '%M10.1', 'Bool']],
+      [
+        ['Main contactor', '', [or([['NO', 'Start']], [['NO', 'K1 main']]), ['NO', 'Stop'], ['NO', 'Overload OK'], ['COIL', 'K1 main']]],
+        ['Star time', '', [['NO', 'K1 main'], ['TON', { instance: 'Star time', PT: 'T#5s' }], ['COIL', 'Star over']]],
+        ['Pause between star and delta', '', [['NO', 'Star over'], ['TON', { instance: 'Pause', PT: 'T#60ms' }], ['COIL', 'Pause over']]],
+        ['Star and delta contactors', 'K2 and K3 must never be closed together. That would be a short circuit.', [['NO', 'K1 main'], out([['NC', 'Star over'], ['NC', 'K3 delta'], ['COIL', 'K2 star']], [['NO', 'Pause over'], ['NC', 'K2 star'], ['COIL', 'K3 delta']])]],
+      ]),
+  },
+  {
+    id: 'flasher',
+    title: 'Flashing light',
+    text: 'Two timers that restart each other, and the ready-made clock bits',
+    make: () => project('Flashing light',
+      'Two timers start each other: 700 ms on, 300 ms off. The second lamp needs no timer at all, because the controller provides clock bits in %MB0.\n\nTry this:\n1. Close the switch and compare both lamps.\n2. In network 1 replace the contact Off over by Off time.Q, load the program and watch. The timer now loses its own end, because reading Off time.Q already updates the timer. This is a known trap, and a bit behind the output avoids it.',
+      { '0.0': SWITCH },
+      [['Switch', '%I0.0', 'Bool'], ['Lamp', '%Q0.0', 'Bool'], ['Clock lamp', '%Q0.1', 'Bool'], ['Clock 1 Hz', '%M0.5', 'Bool', 'Written by the controller'], ['On over', '%M10.0', 'Bool'], ['Off over', '%M10.1', 'Bool']],
+      [
+        ['On time', '', [['NO', 'Switch'], ['NC', 'Off over'], ['TON', { instance: 'On time', PT: 'T#700ms' }], ['COIL', 'On over']]],
+        ['Off time', '', [['NO', 'On over'], ['TON', { instance: 'Off time', PT: 'T#300ms' }], ['COIL', 'Off over']]],
+        ['Lamp', '', [['NO', 'Switch'], ['NC', 'On over'], ['COIL', 'Lamp']]],
+        ['The same with a clock bit', '', [['NO', 'Switch'], ['NO', 'Clock 1 Hz'], ['COIL', 'Clock lamp']]],
+      ]),
+  },
+  {
+    id: 'car-park',
+    title: 'Car park with 5 places',
+    text: 'Up and down counter, comparison, arithmetic',
+    make: () => project('Car park with 5 places',
+      'A light barrier at the entrance and one at the exit count the cars. A comparison keeps the count from going below zero.\n\nTry this:\n1. Press Car in five times. The sign changes to full.\n2. Press Car out more often than cars are inside.\n3. Press both together. The count stays.\n4. Stop and start the controller. The count is gone, because the counter is not retentive.',
+      { '0.0': BUTTON, '0.1': BUTTON, '0.2': BUTTON },
+      [['Car in', '%I0.0', 'Bool'], ['Car out', '%I0.1', 'Bool'], ['Reset', '%I0.2', 'Bool'], ['Sign free', '%Q0.0', 'Bool'], ['Sign full', '%Q0.1', 'Bool'], ['Leaving', '%M10.0', 'Bool'], ['Cars', '%MW20', 'Int'], ['Free places', '%MW22', 'Int']],
+      [
+        ['Only count out while cars are inside', '', [['NO', 'Car out'], ['CMP', { op: '>', IN1: 'Cars', IN2: '0' }], ['COIL', 'Leaving']]],
+        ['Count the cars', '', [['NO', 'Car in'], ['CTUD', { instance: 'Car counter', CD: 'Leaving', R: 'Reset', PV: '5', CV: 'Cars' }], ['COIL', 'Sign full']]],
+        ['Free places and sign', '', [out([['SUB', { IN1: '5', IN2: 'Cars', OUT: 'Free places' }]], [['NC', 'Sign full'], ['COIL', 'Sign free']])]],
+      ]),
+  },
+  {
+    id: 'level',
+    title: 'Level control with an analog sensor',
+    text: 'NORM_X and SCALE_X, two switching points, delayed alarm',
+    make: () => project('Level control with an analog sensor',
+      'The sensor gives 0 to 27648 on %IW64. NORM_X and SCALE_X turn that into 0 to 100 percent. The pump starts below 20 percent and stops above 80, so it does not chatter around one value.\n\nTry this:\n1. Close Automatic and move the slider of %IW64.\n2. Keep the level above 95 for less than 2 seconds, then for longer. Only the second gives an alarm.\n3. Look at the numbers on the pins of both boxes.',
+      { '0.0': SWITCH },
+      [['Automatic', '%I0.0', 'Bool'], ['Sensor', '%IW64', 'Int', '0 to 27648'], ['Pump', '%Q0.0', 'Bool'], ['Alarm high', '%Q0.1', 'Bool'], ['Display', '%QW80', 'Int', 'Analog output, 0 to 27648'], ['Share', '%MD20', 'Real', '0.0 to 1.0'], ['Level', '%MD24', 'Real', 'Percent']],
+      [
+        ['Scale the sensor', '', [['NORM_X', { dataType: 'Int', MIN: '0', VALUE: 'Sensor', MAX: '27648', OUT: 'Share' }], ['SCALE_X', { dataType: 'Real', MIN: '0.0', VALUE: 'Share', MAX: '100.0', OUT: 'Level' }]]],
+        ['Pump with two switching points', 'Start below 20, hold until 80.', [['NO', 'Automatic'], or([['CMP', { op: '<', dataType: 'Real', IN1: 'Level', IN2: '20.0' }]], [['NO', 'Pump']]), ['CMP', { op: '<', dataType: 'Real', IN1: 'Level', IN2: '80.0' }], ['COIL', 'Pump']]],
+        ['Alarm after 2 seconds', '', [['CMP', { op: '>', dataType: 'Real', IN1: 'Level', IN2: '95.0' }], ['TON', { instance: 'Alarm delay', PT: 'T#2s' }], ['COIL', 'Alarm high']]],
+        ['Pass the level on as an analog value', '', [['SCALE_X', { dataType: 'Int', MIN: '0', VALUE: 'Share', MAX: '27648', OUT: 'Display' }]]],
+      ]),
+  },
+  {
+    id: 'alarm',
+    title: 'First fault alarm',
+    text: 'Which of two faults came first? Edges, set and reset',
+    make: () => project('First fault alarm',
+      'When one fault causes the next, the operator needs to know which came first. The first fault blinks, a later one is lit steadily. The horn sounds until somebody acknowledges.\n\nTry this:\n1. Open Pressure OK, then Cooling OK. The pressure lamp blinks.\n2. Press Acknowledge while the faults are still there. The horn stops, the lamps stay.\n3. Close both switches again. The lamps go out, because they were acknowledged.',
+      { '0.0': CLOSED, '0.1': CLOSED, '0.2': BUTTON },
+      [['Cooling OK', '%I0.0', 'Bool', '1 while in order'], ['Pressure OK', '%I0.1', 'Bool', '1 while in order'], ['Acknowledge', '%I0.2', 'Bool'], ['Lamp cooling', '%Q0.0', 'Bool'], ['Lamp pressure', '%Q0.1', 'Bool'], ['Horn', '%Q0.2', 'Bool'], ['Clock 1 Hz', '%M0.5', 'Bool'], ['Cooling stored', '%M10.0', 'Bool'], ['Pressure stored', '%M10.1', 'Bool'], ['Cooling first', '%M10.2', 'Bool'], ['Pressure first', '%M10.3', 'Bool'], ['Cooling edge', '%M11.0', 'Bool'], ['Pressure edge', '%M11.1', 'Bool'], ['New fault', '%M10.4', 'Bool']],
+      [
+        ['Which fault is the first?', 'Runs before the faults are stored, so "nothing stored yet" is still true for the first one.', [out([['NC', 'Cooling OK'], ['NC', 'Cooling stored'], ['NC', 'Pressure stored'], ['S', 'Cooling first']], [['NC', 'Pressure OK'], ['NC', 'Cooling stored'], ['NC', 'Pressure stored'], ['NC', 'Cooling first'], ['S', 'Pressure first']])]],
+        ['New faults start the horn', '', [or([['N', { operand: 'Cooling OK', edge: 'Cooling edge' }]], [['N', { operand: 'Pressure OK', edge: 'Pressure edge' }]]), ['COIL', 'New fault'], ['S', 'Horn']]],
+        ['Store the faults', '', [out([['NC', 'Cooling OK'], ['S', 'Cooling stored']], [['NC', 'Pressure OK'], ['S', 'Pressure stored']])]],
+        ['Acknowledge', '', [['NO', 'Acknowledge'], ['NC', 'New fault'], out([['R', 'Horn']], [['R', 'Cooling first']], [['R', 'Pressure first']])]],
+        ['Forget a fault that is over and acknowledged', '', [['NC', 'Horn'], out([['NO', 'Cooling OK'], ['R', 'Cooling stored']], [['NO', 'Pressure OK'], ['R', 'Pressure stored']])]],
+        ['Lamps', '', [out([['NO', 'Cooling stored'], or([['NC', 'Cooling first']], [['NO', 'Clock 1 Hz']]), ['COIL', 'Lamp cooling']], [['NO', 'Pressure stored'], or([['NC', 'Pressure first']], [['NO', 'Clock 1 Hz']]), ['COIL', 'Lamp pressure']])]],
+      ]),
+  },
+  {
+    id: 'blocks',
+    title: 'Startup block and function',
+    text: 'OB100 sets a start value, FC1 runs only when called',
+    make: () => {
+      const p = project('Startup block and function',
+        'OB100 runs once when the controller starts and sets the target. OB1 calls the function FC1 only while Counting on is closed. The first network is the usual way to switch a light on and off with one button.\n\nTry this:\n1. Press Light several times.\n2. Close Counting on and press Part five times. Batch full lights up.\n3. Open Counting on and look at the lamp. It stays on, because nobody writes it any more.',
+        { '0.0': BUTTON, '0.1': SWITCH, '0.2': BUTTON },
+        [['Light button', '%I0.0', 'Bool'], ['Counting on', '%I0.1', 'Bool'], ['Part', '%I0.2', 'Bool'], ['Light', '%Q0.0', 'Bool'], ['Batch full', '%Q0.1', 'Bool'], ['Button edge', '%M10.0', 'Bool'], ['Pressed', '%M10.1', 'Bool'], ['Target', '%MW20', 'Int'], ['Parts', '%MW22', 'Int']],
+        [
+          ['One scan per press', '', [['P', { operand: 'Light button', edge: 'Button edge' }], ['COIL', 'Pressed']]],
+          ['One button for on and off', 'On if it was off and the button was pressed, or if it was on and nothing was pressed.', [or([['NO', 'Pressed'], ['NC', 'Light']], [['NC', 'Pressed'], ['NO', 'Light']]), ['COIL', 'Light']]],
+          ['Count only on demand', '', [['NO', 'Counting on'], ['CALL', { fc: 'FC1' }]]],
+        ]);
+      newStartup(p).networks = [network([['MOVE', { IN: '5', OUT: 'Target' }]], 'Start value')];
+      const fc = newFc(p);
+      fc.name = 'Count parts';
+      fc.networks = [
+        network([['NO', 'Part'], ['CTU', { instance: 'Part counter', PV: 'Target', CV: 'Parts' }], ['COIL', 'Batch full']], 'Count parts up to the target'),
+      ];
+      return p;
+    },
+  },
+];
+return { EXAMPLES };
+})();
+
+// src/app/edit.js
+const module12 = (() => {
+// What the editor does to a project, without any drawing.
+//
+// A cursor is { network, series, from, to }: a stretch of elements in one
+// series. With from === to it is a caret between two elements.
+
+const { INSTRUCTIONS } = module1;
+const { MEMBERS, addressText, checkTagName, nextFreeAddress, parseAddress } = module3;
+const { addBranch, addOutputBranch, addParallel, allItems, copyOf, findSeries, insertItem, isGroup, itemsOf, locate, nextInstanceName, removeBranch, removeItem } = module4;
+const { canConvert } = module2;
+
+const caretAt = (network, series, index) => ({ network: network.id, series, from: index, to: index });
+const isRange = (c) => c.from !== c.to;
+
+function selected(network, cursor) {
+  const found = findSeries(network, cursor.series);
+  return found ? found.series.items.slice(cursor.from, cursor.to) : [];
+}
+
+function insert(network, cursor, item) {
+  const found = findSeries(network, cursor.series);
+  if (!found) return null;
+  let index = Math.min(cursor.to, found.series.items.length);
+  if (index > 0 && found.series.items[index - 1].type === 'fork') index--;
+  if (!insertItem(network, cursor.series, index, item)) return null;
+  return { network: network.id, series: cursor.series, from: index, to: index + 1 };
+}
+
+// Leaves the caret where the removed elements were, or as close as possible
+// if their branch is gone.
+function remove(network, cursor) {
+  const found = findSeries(network, cursor.series);
+  if (!found) return null;
+  const { series, groups } = found;
+  if (!isRange(cursor) && (series.items.length || !groups.length)) return null;
+  const places = [[series.id, cursor.from]];
+  for (const g of [...groups].reverse()) {
+    const at = locate(network, g.id);
+    places.push([at.series.id, at.index]);
+  }
+  if (isRange(cursor)) for (const item of series.items.slice(cursor.from, cursor.to)) removeItem(network, item.id);
+  else removeBranch(network, series.id);
+  for (const [id, index] of places) {
+    const left = findSeries(network, id);
+    if (left && (left.series.items.length || id === network.rung.id)) return caretAt(network, id, Math.min(index, left.series.items.length));
+  }
+  return caretAt(network, network.rung.id, 0);
+}
+
+function branch(network, cursor) {
+  const found = findSeries(network, cursor.series);
+  if (!found) return null;
+  const around = found.groups.at(-1);
+  const whole = !isRange(cursor) || (cursor.from === 0 && cursor.to === found.series.items.length);
+  const id = around?.type === 'parallel' && whole
+    ? addBranch(network, around.id)
+    : addParallel(network, cursor.series, cursor.from, cursor.to);
+  return id && caretAt(network, id, 0);
+}
+
+function outputBranch(network, cursor) {
+  const found = findSeries(network, cursor.series);
+  if (!found) return null;
+  const { items } = found.series;
+  let index = cursor.to;
+  if (index === items.length && index > 0) index = isRange(cursor) ? cursor.from : index - 1;
+  const around = found.groups.at(-1);
+  const id = index === 0 && around?.type === 'fork' ? addBranch(network, around.id) : addOutputBranch(network, cursor.series, index);
+  return id && caretAt(network, id, 0);
+}
+
+// The smallest stretch of one series that holds both elements.
+function between(network, a, b) {
+  const path = (id) => {
+    const out = [];
+    for (let at = locate(network, id); at; at = at.group && locate(network, at.group.id)) out.push([at.series.id, at.index]);
+    return out;
+  };
+  const [pa, pb] = [path(a), path(b)];
+  for (const [series, i] of pa) {
+    const other = pb.find(([s]) => s === series);
+    if (other) return { network: network.id, series, from: Math.min(i, other[1]), to: Math.max(i, other[1]) + 1 };
+  }
+  return null;
+}
+
+const copy = (network, cursor) => structuredClone(selected(network, cursor));
+
+function renewInstances(project, items) {
+  for (const item of items) {
+    if (isGroup(item)) for (const b of item.branches) renewInstances(project, b.items);
+    else if (item.instance) item.instance = nextInstanceName(project, INSTRUCTIONS[item.type].instance);
+  }
+}
+
+function paste(project, network, cursor, clip) {
+  let c = cursor;
+  let first = null;
+  for (const item of clip.map(copyOf)) {
+    // One after the other, so that each new name sees the ones before it.
+    const instances = isGroup(item) ? [...itemsOf({ items: [item] })].filter((i) => i.instance) : item.instance ? [item] : [];
+    instances.forEach((i) => { i.instance = `\u0000${i.id}`; });
+    const next = insert(network, c, item);
+    if (!next) return null;
+    renewInstances(project, [item]);
+    first ??= next;
+    c = next;
+  }
+  return first && { ...first, to: c.to };
+}
+
+const same = (a, b) => a.trim().replace(/^"([^"]*)"$/, '$1').toLowerCase() === b.toLowerCase();
+
+function renameTag(project, index, name) {
+  const old = project.tags[index].name;
+  project.tags[index].name = name;
+  if (!old) return;
+  for (const { item } of allItems(project)) {
+    for (const key of Object.keys(item.args ?? {})) if (same(item.args[key], old)) item.args[key] = name;
+  }
+}
+
+function renameInstance(project, item, name) {
+  const old = item.instance;
+  item.instance = name;
+  if (!old || [...allItems(project)].some(({ item: i }) => i.instance && same(i.instance, old))) return;
+  for (const { item: i } of allItems(project)) {
+    for (const key of Object.keys(i.args ?? {})) {
+      const dot = i.args[key].lastIndexOf('.');
+      if (dot > 0 && same(i.args[key].slice(0, dot), old)) i.args[key] = name + i.args[key].slice(dot);
+    }
+  }
+}
+
+// Bits that are read become inputs, bits that are written outputs, as long as
+// the controller has free terminals. Everything else goes into memory.
+function addressFor(project, type, direction) {
+  const area = type !== 'Bool' ? 'M' : { in: 'I', out: 'Q' }[direction] ?? 'M';
+  const address = nextFreeAddress(area, type, project.tags);
+  const { byte, bit } = parseAddress(address);
+  const terminals = { I: 14, Q: 10 }[area];
+  return terminals && byte * 8 + bit >= terminals ? nextFreeAddress('M', type, project.tags) : address;
+}
+
+function defineTag(project, name, type, direction) {
+  const tag = { name: name.trim(), type, address: addressFor(project, type, direction), comment: '' };
+  project.tags.push(tag);
+  return tag;
+}
+
+const READABLE = { timer: ['Q', 'ET'], counter: ['QU', 'QD', 'CV'] };
+
+function suggest(project, text, want, direction) {
+  const query = text.trim().toLowerCase();
+  const out = [];
+  const offer = (name, note) => { if (name.toLowerCase().includes(query)) out.push({ text: name, note }); };
+  for (const tag of project.tags) {
+    const address = parseAddress(tag.address);
+    if (!tag.name || !address) continue;
+    if (direction !== 'in' && address.area === 'I') continue;
+    if (direction === 'edge' && address.area !== 'M') continue;
+    if (direction === 'out' ? canConvert(want, tag.type) : canConvert(tag.type, want)) offer(tag.name, `${tag.address} ${tag.type}`);
+  }
+  const instances = new Map();
+  for (const { item } of allItems(project)) if (item.instance) instances.set(item.instance, INSTRUCTIONS[item.type].instance);
+  if (direction === 'in') {
+    for (const [name, kind] of instances) {
+      for (const member of READABLE[kind]) if (canConvert(MEMBERS[kind][member], want)) offer(`${name}.${member}`, `${kind}, ${MEMBERS[kind][member]}`);
+    }
+  }
+  const name = text.trim();
+  if (name && !checkTagName(name, project.tags) && ![...instances.keys()].some((i) => same(i, name))) {
+    out.push({ text: name, define: true, address: addressFor(project, want, direction), type: want });
+  }
+  return out;
+}
+
+// Arrow keys. Returns the next cursor, or null at the edge of the network.
+function step(network, layout, cursor, direction) {
+  const found = findSeries(network, cursor.series);
+  if (!found) return null;
+  const { series, groups } = found;
+  const pick = (id, from, to = from) => ({ network: network.id, series: id, from, to });
+  const closed = (s) => s.items.at(-1)?.type === 'fork';
+
+  if (direction === 'right' || direction === 'left') {
+    const right = direction === 'right';
+    if (isRange(cursor)) {
+      const index = right ? cursor.to : cursor.from;
+      return right && index === series.items.length && closed(series) ? null : pick(series.id, index);
+    }
+    const next = series.items[right ? cursor.from : cursor.from - 1];
+    if (next && !isGroup(next)) return pick(series.id, right ? cursor.from : cursor.from - 1, right ? cursor.from + 1 : cursor.from);
+    if (next) {
+      const first = next.branches[0];
+      return pick(first.id, right ? 0 : first.items.length - Number(closed(first)));
+    }
+    const group = groups.at(-1);
+    if (!group || (right && group.type === 'fork')) return null;
+    const at = locate(network, group.id);
+    return pick(at.series.id, right ? at.index + 1 : at.index);
+  }
+
+  const stops = [
+    ...layout.slots.map((s) => ({ x: s.x, y: s.y, cursor: pick(s.series, s.index) })),
+    ...layout.elements.map((e) => ({ x: e.x + e.w / 2, y: e.y, cursor: pick(e.series, e.index, e.index + 1) })),
+  ];
+  const here = stops.find((s) => s.cursor.series === cursor.series && s.cursor.from === cursor.from && s.cursor.to === cursor.to)
+    ?? stops.find((s) => s.cursor.series === cursor.series);
+  if (!here) return null;
+  const down = direction === 'down';
+  let best = null;
+  for (const s of stops) {
+    const dy = down ? s.y - here.y : here.y - s.y;
+    if (dy <= 0) continue;
+    const score = dy + Math.abs(s.x - here.x) * 0.5;
+    if (!best || score < best.score) best = { score, cursor: s.cursor };
+  }
+  return best?.cursor ?? null;
+}
+
+class History {
+  constructor(project) {
+    this.project = project;
+    this.past = [];
+    this.future = [];
+  }
+
+  // Works on a copy, so a change that fails halfway leaves nothing behind.
+  change(edit) {
+    const draft = structuredClone(this.project);
+    const result = edit(draft);
+    if (JSON.stringify(draft) !== JSON.stringify(this.project)) {
+      this.past.push(this.project);
+      if (this.past.length > 200) this.past.shift();
+      this.future = [];
+      this.project = draft;
+    }
+    return result;
+  }
+
+  undo() { return this.swap(this.past, this.future); }
+  redo() { return this.swap(this.future, this.past); }
+
+  swap(from, to) {
+    if (!from.length) return false;
+    to.push(this.project);
+    this.project = from.pop();
+    return true;
+  }
+}
+
+function tidyOperand(project, raw, want) {
+  const text = raw.trim();
+  const tag = project.tags.find((t) => same(text, t.name));
+  if (tag) return tag.name;
+  const address = parseAddress(text);
+  if (address) return addressText(address);
+  const joined = text.replace(/\s+/g, '');
+  if (want === 'Time' && /^-?(\d+(\.\d+)?(ms|[dhms]))+$/i.test(joined)) return `T#${joined}`;
+  if (/^(true|false)$/i.test(text)) return text.toUpperCase();
+  return text;
+}
+
+function usedTerminals(project) {
+  const used = new Set();
+  const add = (text) => {
+    const a = parseAddress(text ?? '');
+    if (a && a.area !== 'M') used.add(addressText(a));
+  };
+  project.tags.forEach((t) => add(t.address));
+  for (const { item } of allItems(project)) Object.values(item.args ?? {}).forEach(add);
+  return used;
+}
+return { selected, insert, remove, branch, outputBranch, between, copy, renewInstances, paste, renameTag, renameInstance, defineTag, suggest, step, History, tidyOperand, usedTerminals };
+})();
+
+// src/app/layout.js
+const module13 = (() => {
+// Works out where everything in a network is drawn. No drawing here, so the
+// geometry can be tested without a browser.
+//
+// The power runs along horizontal wires. Each element knows its place on the
+// wire (x, w, y) and how much room it takes above and below it.
+
+const { INSTRUCTIONS } = module1;
+const { isGroup } = module4;
+
+const GAP = 26;
+const ROW = 32;
+const RAIL = 14;
+const CHAR = 6.7;
+
+const textWidth = (text, min, max) => Math.min(max, Math.max(min, Math.ceil(String(text ?? '').length * CHAR) + 8));
+
+// Pins of a box besides the power pins: inputs on the left, outputs on the right.
+function boxPins(item) {
+  const args = INSTRUCTIONS[item.type].args.filter((a) => !a.above && !a.below);
+  return { left: args.filter((a) => a.dir !== 'out'), right: args.filter((a) => a.dir === 'out') };
+}
+
+function sizeOf(item) {
+  const def = INSTRUCTIONS[item.type];
+  if (def.shape === 'box') {
+    const { left, right } = boxPins(item);
+    const room = (pins) => (pins.length ? Math.max(...pins.map((p) => textWidth(item.args[p.name], 58, 150))) : 0);
+    const body = Math.max(92, textWidth(def.label, 60, 120), item.type === 'CALL' ? 116 : 0);
+    const top = def.instance || def.args.some((a) => a.above);
+    const [l, r] = [room(left), room(right)];
+    const name = def.instance ? textWidth(item.instance, 0, 200) : top ? textWidth(item.args.operand, 0, 200) : 0;
+    const side = Math.max(0, Math.ceil((name - body) / 2));
+    const low = def.args.some((a) => a.below);
+    return {
+      left: Math.max(l, side), body, w: Math.max(l, side) + body + Math.max(r, side),
+      above: top ? 64 : 46, below: 18 + ROW * Math.max(left.length, right.length) + (low ? 24 : 0),
+    };
+  }
+  if (def.shape === 'compare') return { w: Math.max(textWidth(item.args.IN1, 84, 170), textWidth(item.args.IN2, 84, 170)), above: 46, below: 46 };
+  const names = def.args.map((a) => item.args[a.name]);
+  return { w: Math.max(62, ...names.map((n) => textWidth(n, 62, 190))), above: def.args.length ? 44 : 24, below: def.args.some((a) => a.name === 'edge') ? 42 : 34 };
+}
+
+// First pass: how big is a series or a group? Second pass: where does it go?
+function measure(series, sizes) {
+  let w = GAP;
+  let above = 22;
+  let below = 18;
+  for (const item of series.items) {
+    let size;
+    if (isGroup(item)) {
+      const branches = item.branches.map((b) => measure(b, sizes));
+      let down = branches[0].below;
+      const offsets = [0];
+      for (let i = 1; i < branches.length; i++) {
+        down += branches[i].above;
+        offsets.push(down);
+        down += branches[i].below;
+      }
+      size = { w: Math.max(...branches.map((b) => b.w)), above: branches[0].above, below: down, offsets };
+    } else size = sizeOf(item);
+    sizes.set(item.id, size);
+    w += size.w + (item.type === 'fork' ? 0 : GAP);
+    above = Math.max(above, size.above);
+    below = Math.max(below, size.below);
+  }
+  if (!series.items.length) w = 74;
+  sizes.set(series.id, { w, above, below });
+  return { w, above, below };
+}
+
+const isCoil = (item) => !isGroup(item) && INSTRUCTIONS[item.type].shape === 'coil';
+
+function layoutNetwork(network, { minWidth = 0 } = {}) {
+  const sizes = new Map();
+  const total = measure(network.rung, sizes);
+  const width = Math.max(minWidth, RAIL + total.w + 12);
+  const y0 = total.above + 6;
+  const out = { width, height: total.above + total.below + 10, rail: RAIL, y: y0, elements: [], wires: [], slots: [], groups: [], series: [] };
+
+  // end is where a series that joins again has to arrive; an open end stops
+  // behind its last element. edge is the right edge for output coils.
+  function place(series, x, y, end, edge) {
+    let from = { series: series.id };
+    let px = x;
+    const wire = (x2) => { if (x2 > px) out.wires.push({ x1: px, y1: y, x2, y2: y, from }); px = x2; };
+    const start = x;
+    series.items.forEach((item, index) => {
+      const size = sizes.get(item.id);
+      let at = px + GAP;
+      const last = index === series.items.length - 1;
+      if (last && end === null && isCoil(item)) at = Math.max(at, edge - size.w);
+      out.slots.push({ series: series.id, index, x: at - GAP / 2, y });
+      wire(at);
+      if (isGroup(item)) {
+        const right = at + size.w;
+        const bottom = y + size.offsets.at(-1);
+        out.groups.push({ item, x: at, y, w: size.w, bottom });
+        out.wires.push({ x1: at, y1: y, x2: at, y2: bottom, from, joints: size.offsets.map((o) => y + o) });
+        item.branches.forEach((b, i) => place(b, at, y + size.offsets[i], item.type === 'parallel' ? right : null, edge));
+        from = { item: item.id };
+        if (item.type === 'parallel') out.wires.push({ x1: right, y1: y, x2: right, y2: bottom, from, joints: size.offsets.map((o) => y + o) });
+        px = right;
+      } else {
+        out.elements.push({ item, series: series.id, index, x: at, y, ...size });
+        from = { item: item.id };
+        px = at + size.w;
+      }
+    });
+    const tail = series.items.at(-1);
+    if (tail?.type !== 'fork') {
+      out.slots.push({ series: series.id, index: series.items.length, x: px + (series.items.length ? GAP / 2 : 37), y });
+      if (end !== null) wire(end);
+      else if (!tail) wire(px + 60);
+    }
+    out.series.push({ id: series.id, x: start, y, empty: !tail });
+  }
+  place(network.rung, RAIL, y0, null, width - 12 - GAP);
+  // Vertical wires meet the branches at every joint, so they are cut there.
+  out.wires = out.wires.flatMap((w) => (w.joints
+    ? w.joints.slice(1).map((y2, i) => ({ x1: w.x1, y1: w.joints[i], x2: w.x2, y2, from: w.from }))
+    : [w]));
+  return out;
+}
+
+// Where the operands of an element are written, relative to its left end on
+// the wire. The drawing and the text box for typing both use this.
+function fieldsOf(item, size) {
+  const def = INSTRUCTIONS[item.type];
+  const field = (arg, x, y, w, anchor) => ({ arg, x, y, w, h: 26, anchor });
+  if (def.shape === 'box') {
+    const { left, right } = boxPins(item);
+    const out = [];
+    const middle = size.left + size.body / 2;
+    if (def.instance) out.push(field({ name: 'instance', type: 'name', dir: 'name' }, middle - 65, -66, 130, 'middle'));
+    if (item.type === 'CALL') out.push(field({ name: 'fc', type: 'block', dir: 'name' }, size.left + 4, -24, size.body - 8, 'middle'));
+    for (const a of def.args) {
+      if (a.above) out.push(field(a, middle - 65, -66, 130, 'middle'));
+      if (a.below) out.push(field(a, middle - 65, 14, 130, 'middle'));
+    }
+    left.forEach((a, i) => out.push(field(a, 0, ROW * (i + 1) - 14, size.left - 8, 'end')));
+    right.forEach((a, i) => out.push(field(a, size.left + size.body + 8, ROW * (i + 1) - 14, size.w - size.left - size.body - 8, 'start')));
+    return out;
+  }
+  return def.args.map((a, i) => field(a, 0, i === 0 ? -44 : 17, size.w, 'middle'));
+}
+return { GAP, ROW, RAIL, boxPins, sizeOf, layoutNetwork, fieldsOf };
+})();
+
+// src/app/ladder.js
+const module14 = (() => {
+// Draws a network as SVG text and keeps the drawing up to date while the
+// controller runs.
+
+const { INSTRUCTIONS, argType } = module1;
+const { blockLabel } = module4;
+const { formatValue } = module2;
+const { boxPins, fieldsOf, ROW } = module13;
+
+const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+
+const cut = (text, width) => {
+  const room = Math.max(3, Math.floor((width - 4) / 6.7));
+  return text.length > room ? `${text.slice(0, room - 1)}…` : text;
+};
+const line = (x1, y1, x2, y2, cls, src = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${cls}"${src && ` data-src="${src}"`}/>`;
+const sourceOf = (from) => (from.series ? `s:${from.series}` : `i:${from.item}`);
+
+// Short codes under which the drawing asks for its live values.
+function drawField(item, field, view, problems) {
+  const { arg, x, y, w, h, anchor } = field;
+  const special = arg.name === 'instance' || arg.name === 'fc';
+  const text = special ? item[arg.name] : item.args[arg.name];
+  const wrong = problems?.some((m) => m.arg === arg.name);
+  const tag = special ? null : view.tag(text);
+  const tx = anchor === 'middle' ? x + w / 2 : anchor === 'end' ? x + w : x;
+  const shape = INSTRUCTIONS[item.type].shape;
+  const pin = shape === 'box' && !special && !arg.above && !arg.below;
+  const second = tag && !pin && arg.name === 'operand' ? tag.address : '';
+  const block = arg.name === 'fc' && view.blockName(text);
+  const shown = block ? `${text} ${block}` : text;
+  const base = pin ? y + 13 : second ? y + 11 : y + 19;
+  const cls = `operand${wrong ? ' wrong' : ''}${text ? '' : ' missing'}${arg.optional ? ' optional' : ''}`;
+  return `<g class="${cls}" data-arg="${arg.name}">
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/>
+    <text x="${tx}" y="${base}" text-anchor="${anchor}">${esc(cut(shown || (arg.optional ? '…' : '???'), w))}</text>
+    ${second ? `<text class="address" x="${tx}" y="${base + 13}" text-anchor="${anchor}">${esc(second)}</text>` : ''}
+    ${pin ? `<text class="value" x="${tx}" y="${base + 13}" text-anchor="${anchor}" data-value="${arg.name}"></text>` : ''}
+    <title>${esc([arg.name === 'operand' ? '' : arg.name, text, tag && `${tag.address} ${tag.type}`, tag?.comment, arg.hint].filter(Boolean).join('  '))}</title>
+  </g>`;
+}
+
+function symbol(item, size) {
+  const def = INSTRUCTIONS[item.type];
+  const c = size.w / 2;
+  const [before, after] = [`n:${item.id}`, `i:${item.id}`];
+  const value = def.args.some((a) => a.name === 'operand') && def.shape !== 'box' && !def.args.some((a) => a.name === 'edge')
+    ? `<text class="value" x="${c}" y="25" text-anchor="middle" data-value="operand"></text>` : '';
+  if (def.shape === 'contact') {
+    const g = def.glyph.length > 1 ? 18 : 9;
+    return `${line(0, 0, c - g, 0, 'wire', before)}${line(c + g, 0, size.w, 0, 'wire', after)}
+      <path class="ink" d="M${c - g} -13V13M${c + g} -13V13"/>
+      ${def.glyph === '/' ? `<path class="ink" d="M${c - g + 1} 11L${c + g - 1} -11"/>` : def.glyph ? `<text class="glyph" x="${c}" y="4.5" text-anchor="middle">${def.glyph}</text>` : ''}${value}`;
+  }
+  if (def.shape === 'coil') {
+    return `${line(0, 0, c - 14, 0, 'wire', before)}${line(c + 14, 0, size.w, 0, 'wire', after)}
+      <path class="ink" d="M${c - 8} -13Q${c - 20} 0 ${c - 8} 13M${c + 8} -13Q${c + 20} 0 ${c + 8} 13"/>
+      ${def.glyph === '/' ? `<path class="ink" d="M${c - 6} 9L${c + 6} -9"/>` : def.glyph ? `<text class="glyph" x="${c}" y="4.5" text-anchor="middle">${def.glyph}</text>` : ''}${value}`;
+  }
+  if (def.shape === 'compare') {
+    return `${line(0, 0, c - 26, 0, 'wire', before)}${line(c + 26, 0, size.w, 0, 'wire', after)}
+      <path class="ink" d="M${c - 26} -16V16M${c + 26} -16V16"/>
+      <text class="glyph" x="${c}" y="-1" text-anchor="middle">${esc(item.op)}</text><text class="kind" x="${c}" y="12" text-anchor="middle">${item.dataType}</text>
+      <text class="value" x="${c + 32}" y="-9" data-value="IN1"></text><text class="value" x="${c + 32}" y="17" data-value="IN2"></text>`;
+  }
+  const { left, right } = boxPins(item);
+  const rows = Math.max(left.length, right.length);
+  const [x0, x1] = [size.left, size.left + size.body];
+  const middle = (x0 + x1) / 2;
+  const pins = [
+    ...(def.in ? [`<text class="pin" x="${x0 + 6}" y="4">${def.in}</text>`] : []),
+    ...(def.out ? [`<text class="pin" x="${x1 - 6}" y="4" text-anchor="end">${def.out}</text>`] : []),
+    ...left.map((a, i) => `<text class="pin" x="${x0 + 6}" y="${ROW * (i + 1) + 4}">${a.name}</text>${line(x0 - 6, ROW * (i + 1), x0, ROW * (i + 1), 'ink')}`),
+    ...right.map((a, i) => `<text class="pin" x="${x1 - 6}" y="${ROW * (i + 1) + 4}" text-anchor="end">${a.name}</text>${line(x1, ROW * (i + 1), x1 + 6, ROW * (i + 1), 'ink')}`),
+  ];
+  return `${line(0, 0, x0, 0, 'wire', before)}${line(x1, 0, size.w, 0, 'wire', after)}
+    <rect class="box" x="${x0}" y="-41" width="${size.body}" height="${53 + ROW * rows}" rx="4"/>
+    <text class="glyph" x="${middle}" y="-26" text-anchor="middle">${def.label}</text>
+    ${item.dataType ? `<text class="kind" x="${middle}" y="-13" text-anchor="middle">${item.dataType}</text>` : ''}
+    ${def.instance === 'timer' ? `<rect class="gauge" x="${x0 + 8}" y="-19" width="${size.body - 16}" height="4" rx="2"/><rect class="gauge-fill" x="${x0 + 8}" y="-19" width="0" height="4" rx="2" data-gauge="${size.body - 16}"/>` : ''}
+    ${pins.join('')}`;
+}
+
+// view: { tag(text), blockName(label), problems(itemId) }
+function drawNetwork(layout, view) {
+  const { width, height, rail } = layout;
+  const wires = layout.wires.map((w) => line(w.x1, w.y1, w.x2, w.y2, 'wire', sourceOf(w.from)));
+  const slots = layout.slots.map((s) => `<g class="slot" data-series="${s.series}" data-index="${s.index}" transform="translate(${s.x},${s.y})"><rect x="-11" y="-18" width="22" height="36"/><circle r="5"/><path d="M0 -17V17"/></g>`);
+  const elements = layout.elements.map((e) => {
+    const problems = view.problems(e.item.id);
+    const level = problems?.some((m) => m.level === 'error') ? ' has-error' : problems ? ' has-warning' : '';
+    return `<g class="element ${INSTRUCTIONS[e.item.type].shape}${level}" data-item="${e.item.id}" transform="translate(${e.x},${e.y})">
+      <rect class="body" x="-5" y="${-e.above}" width="${e.w + 10}" height="${e.above + e.below - 2}" rx="6"/>
+      ${symbol(e.item, e)}${fieldsOf(e.item, e).map((f) => drawField(e.item, f, view, problems)).join('')}
+    </g>`;
+  });
+  const empty = layout.series.filter((s) => s.empty).map((s) => {
+    const root = s.x === rail;
+    return root
+      ? `<text class="hint" x="${s.x + 84}" y="${s.y + 4}">Empty network. Choose an instruction or drag one here.</text>`
+      : view.problems(s.id) ? `<circle class="gap" cx="${s.x + 37}" cy="${s.y}" r="10"/>` : '';
+  });
+  return `<svg class="rung" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+    <rect class="rail" x="${rail - 4}" y="4" width="4" height="${height - 8}"/>
+    ${wires.join('')}${empty.join('')}${slots.join('')}${elements.join('')}</svg>`;
+}
+
+// Collects everything in a drawing that changes while the program runs.
+// lookup(text, type) returns a reference the controller can read, or null.
+function liveParts(root, items, lookup) {
+  const wires = [...root.querySelectorAll('[data-src]')].map((el) => ({ el, kind: el.dataset.src[0], id: el.dataset.src.slice(2), last: null }));
+  const elements = [...root.querySelectorAll('[data-item]')].map((el) => ({ el, id: el.dataset.item, last: null }));
+  const values = [];
+  const gauges = [];
+  for (const el of root.querySelectorAll('[data-value]')) {
+    const item = items.get(el.closest('[data-item]').dataset.item);
+    const def = INSTRUCTIONS[item.type];
+    const arg = def.args.find((a) => a.name === el.dataset.value);
+    const type = argType(item, arg);
+    const text = item.args[arg.name];
+    if (def.instance && ['ET', 'CV', 'QD'].includes(arg.name)) values.push({ el, ref: lookup(`${item.instance}.${arg.name}`, type), last: null });
+    else if (text && !/^([-+]?\d|T#|TIME#)/i.test(text)) values.push({ el, ref: lookup(text, type), last: null });
+  }
+  for (const el of root.querySelectorAll('[data-gauge]')) {
+    const { instance } = items.get(el.closest('[data-item]').dataset.item);
+    gauges.push({ el, room: Number(el.dataset.gauge), ET: lookup(`${instance}.ET`, 'Time'), PT: lookup(`${instance}.PT`, 'Time'), last: null });
+  }
+  return { wires, elements, values: values.filter((v) => v.ref), gauges: gauges.filter((g) => g.ET && g.PT) };
+}
+
+const set = (part, value, apply) => { if (part.last !== value) { part.last = value; apply(part.el, value); } };
+const state = (el, value) => { el.classList.toggle('on', value === true); el.classList.toggle('off', value === false); };
+
+// cpu is null while there is nothing to watch.
+function paint(parts, cpu) {
+  for (const w of parts.wires) {
+    const f = cpu?.flow.get(w.id);
+    set(w, f === undefined ? null : w.kind === 's' ? f : w.kind === 'n' ? f.in : f.out, state);
+  }
+  for (const e of parts.elements) set(e, cpu?.flow.get(e.id)?.out ?? null, state);
+  for (const v of parts.values) {
+    set(v, cpu ? formatValue(v.ref.type, cpu.peekRef(v.ref)) : '', (el, text) => { el.textContent = text; el.classList.toggle('no', text === 'FALSE'); });
+  }
+  for (const g of parts.gauges) {
+    const PT = cpu ? cpu.peekRef(g.PT) : 0;
+    set(g, PT > 0 ? Math.round((g.room * cpu.peekRef(g.ET)) / PT) : 0, (el, width) => el.setAttribute('width', width));
+  }
+}
+
+const blockTitle = (block) => `${blockLabel(block)} ${block.name}`;
+return { esc, drawNetwork, liveParts, paint, blockTitle };
+})();
+
+// src/app/controller.js
+const module15 = (() => {
+// The controller on the right: operating state, terminals with their buttons,
+// switches and lamps, and the controls for simulated time.
+
+const { ANALOG_MAX } = module9;
+const { usedTerminals } = module12;
+const { esc } = module14;
+
+const WIRING = [
+  ['button', false, 'NO button'],
+  ['button', true, 'NC button'],
+  ['switch', false, 'Switch'],
+  ['switch', true, 'Switch, starts closed'],
+];
+const bits = (area, count) => Array.from({ length: count }, (_, i) => ({ byte: i >> 3, bit: i & 7, key: `${i >> 3}.${i & 7}`, address: `%${area}${i >> 3}.${i & 7}` }));
+const INPUTS = bits('I', 14);
+const OUTPUTS = bits('Q', 10);
+
+const wiringOf = (project, key) => project.io[key] ?? { mode: 'switch', nc: false };
+
+class ControllerPanel {
+  constructor(app, root) {
+    this.app = app;
+    this.root = root;
+    this.all = { I: false, Q: false };
+    this.pressed = new Map();
+    this.latched = new Set();
+    root.addEventListener('click', (e) => this.click(e));
+    root.addEventListener('change', (e) => this.changed(e));
+    root.addEventListener('input', (e) => { if (e.target.dataset.analog) this.slide(Number(e.target.dataset.analog), Number(e.target.value)); });
+    root.addEventListener('pointerdown', (e) => {
+      const key = e.target.closest('[data-press]')?.dataset.press;
+      if (!key || e.button !== 0) return;
+      if (e.shiftKey) { this.toggleLatch(key); return; }
+      if (this.latched.has(key)) { this.toggleLatch(key); return; }
+      this.hold(key, e.pointerId);
+    });
+    const release = (e) => { for (const [key, id] of this.pressed) if (id === e.pointerId) this.release(key); };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    window.addEventListener('blur', () => { for (const key of [...this.pressed.keys()]) this.release(key); });
+    root.addEventListener('keydown', (e) => {
+      const key = e.target.dataset?.press;
+      if (!key || (e.key !== ' ' && e.key !== 'Enter')) return;
+      e.preventDefault();
+      if (!e.repeat) { if (e.shiftKey || this.latched.has(key)) this.toggleLatch(key); else this.hold(key, 'key'); }
+    });
+    root.addEventListener('keyup', (e) => {
+      const key = e.target.dataset?.press;
+      if (key && this.pressed.get(key) === 'key') this.release(key);
+    });
+  }
+
+  // Every input goes to its state at rest.
+  rest() {
+    this.pressed.clear();
+    this.latched.clear();
+    for (const i of INPUTS) this.app.setInput(i.key, wiringOf(this.app.project, i.key).nc);
+    this.app.cpu.setAnalog(0, 0);
+    this.app.cpu.setAnalog(1, 0);
+  }
+
+  hold(key, by) {
+    this.pressed.set(key, by);
+    this.app.setInput(key, !wiringOf(this.app.project, key).nc);
+    this.mark(key);
+  }
+
+  release(key) {
+    this.pressed.delete(key);
+    this.app.releaseInput(key, wiringOf(this.app.project, key).nc);
+    this.mark(key);
+  }
+
+  toggleLatch(key) {
+    if (this.latched.delete(key)) this.release(key);
+    else { this.hold(key, 'latch'); this.latched.add(key); }
+    this.mark(key);
+  }
+
+  mark(key) {
+    const el = this.root.querySelector(`[data-press="${key}"]`);
+    if (!el) return;
+    const down = this.pressed.has(key);
+    el.classList.toggle('down', down);
+    el.setAttribute('aria-pressed', String(down));
+    el.textContent = this.latched.has(key) ? 'Held' : 'Press';
+  }
+
+  slide(channel, value) { this.app.cpu.setAnalog(channel, value); }
+
+  click(e) {
+    const { app } = this;
+    const button = e.target.closest('button');
+    if (!button) return;
+    if (button.dataset.toggle) app.setInput(button.dataset.toggle, !app.inputState(button.dataset.toggle));
+    if (button.dataset.all) { this.all[button.dataset.all] = !this.all[button.dataset.all]; this.render(); }
+    if (button.dataset.do) app[button.dataset.do]();
+  }
+
+  changed(e) {
+    const { app } = this;
+    if (e.target.id === 'speed') app.speed = Number(e.target.value);
+    const key = e.target.dataset.wiring;
+    if (!key) return;
+    const [mode, nc] = WIRING[Number(e.target.value)];
+    app.change((p) => { p.io[key] = { mode, nc }; });
+    this.pressed.delete(key);
+    this.latched.delete(key);
+    app.setInput(key, nc);
+    this.render();
+  }
+
+  render() {
+    const { app } = this;
+    const { project } = app;
+    const used = usedTerminals(project);
+    const nameOf = (address) => project.tags.find((t) => t.address === address);
+    const list = (area, all) => (this.all[area] ? all : all.filter((t) => used.has(t.address)));
+    const label = (t) => { const tag = nameOf(t.address); return `<span class="name" title="${esc([t.address, tag?.name, tag?.comment].filter(Boolean).join('  '))}"><code>${t.address}</code>${esc(tag?.name ?? '')}</span>`; };
+    const inputs = list('I', INPUTS).map((t) => {
+      const w = wiringOf(project, t.key);
+      const what = nameOf(t.address)?.name ?? t.address;
+      const control = w.mode === 'button'
+        ? `<button class="press" data-press="${t.key}" aria-pressed="false" aria-label="Press ${esc(what)}" title="Hold it down. Shift+click keeps it pressed.">Press</button>`
+        : `<button class="press" data-toggle="${t.key}" aria-label="Switch ${esc(what)}"></button>`;
+      return `<div class="io"><i class="led" data-led="${t.address}"></i>${label(t)}${control}<select class="wiring" data-wiring="${t.key}" title="What is connected to ${t.address}" aria-label="What is connected to ${t.address}">${WIRING.map(([mode, nc, text], i) => `<option value="${i}"${mode === w.mode && nc === w.nc ? ' selected' : ''}>${text}</option>`).join('')}</select></div>`;
+    });
+    const outputs = list('Q', OUTPUTS).map((t) => `<div class="io out"><i class="led" data-led="${t.address}"></i>${label(t)}<span class="mono" data-text="${t.address}"></span></div>`);
+    const analog = [0, 1].filter((n) => this.all.I || used.has(`%IW${64 + n * 2}`)).map((n) => {
+      const address = `%IW${64 + n * 2}`;
+      return `<div class="analog"><div><span><code>${address}</code> ${esc(nameOf(address)?.name ?? '')}</span><code data-text="${address}"></code></div><input type="range" min="0" max="${ANALOG_MAX}" value="${app.cpu.analogIn(n)}" data-analog="${n}" aria-label="${esc(nameOf(address)?.name ?? address)}"></div>`;
+    });
+    const analogOut = this.all.Q || used.has('%QW80') ? `<div class="analog"><div><span><code>%QW80</code> ${esc(nameOf('%QW80')?.name ?? '')}</span><code data-text="%QW80"></code></div><div class="meter"><i data-meter></i></div></div>` : '';
+    const head = (area, title) => `<h3>${title}<button data-all="${area}">${this.all[area] ? 'Only used' : 'Show all'}</button></h3>`;
+    const none = '<p class="empty">The program uses none yet.</p>';
+    this.root.innerHTML = `
+      <div class="state"><i class="led" id="runLed"></i><span id="stateText"></span><small id="clock"></small></div>
+      <div class="modes"><button data-do="runCpu" id="runButton">RUN</button><button data-do="stopCpu" id="stopButton">STOP</button><button data-do="resetMemory" title="Clears all memory, also the retentive part, and leaves the controller in STOP">Clear memory</button></div>
+      <div class="steps"><button data-do="toggleHold" id="holdButton" title="Freezes the simulated time. A real controller has no such button."></button><button data-do="stepNetwork" title="Runs one network and stops there">Next network</button><button data-do="stepScan" title="Runs to the end of the scan">Whole scan</button></div>
+      <div class="where" id="where" aria-live="polite"></div>
+      <div class="speed"><label for="speed">Speed</label><select id="speed">${[[10, '10 times faster'], [1, 'Real time'], [0.1, '10 times slower'], [0.02, '50 times slower']].map(([v, t]) => `<option value="${v}"${v === app.speed ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+      ${head('I', 'Inputs')}${inputs.join('')}${analog.join('') || (inputs.length ? '' : none)}
+      ${head('Q', 'Outputs')}${outputs.join('')}${analogOut || (outputs.length ? '' : none)}`;
+    this.leds = [...this.root.querySelectorAll('[data-led]')].map((el) => ({ el, input: el.dataset.led[1] === 'I', byte: Number(el.dataset.led[2]), bit: Number(el.dataset.led[4]) }));
+    this.toggles = [...this.root.querySelectorAll('[data-toggle]')];
+    this.texts = [...this.root.querySelectorAll('[data-text]')];
+    this.part = Object.fromEntries(['runLed', 'stateText', 'clock', 'where', 'holdButton', 'runButton', 'stopButton'].map((id) => [id, this.root.querySelector(`#${id}`)]));
+    for (const key of this.pressed.keys()) this.mark(key);
+    this.paint();
+  }
+
+  paint() {
+    const { app, part } = this;
+    const { cpu } = app;
+    if (!part) return;
+    const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+    for (const l of this.leds) l.el.classList.toggle('on', l.input ? cpu.input(l.byte, l.bit) : cpu.output(l.byte, l.bit));
+    for (const t of this.toggles) {
+      const on = app.inputState(t.dataset.toggle);
+      put(t, on ? 'Closed' : 'Open');
+      t.classList.toggle('down', on);
+      t.setAttribute('aria-pressed', String(on));
+    }
+    for (const el of this.texts) {
+      const a = el.dataset.text;
+      put(el, a === '%QW80' ? String(cpu.analogOut()) : a.startsWith('%IW') ? String(cpu.analogIn(a === '%IW64' ? 0 : 1)) : cpu.output(Number(a[2]), Number(a[4])) ? 'on' : 'off');
+    }
+    const meter = this.root.querySelector('[data-meter]');
+    if (meter) meter.style.width = `${Math.max(0, Math.min(100, (cpu.analogOut() / ANALOG_MAX) * 100))}%`;
+    const run = cpu.state === 'RUN';
+    part.runLed.classList.toggle('on', run);
+    put(part.stateText, run ? (app.held ? 'RUN, held' : 'RUN') : cpu.program ? 'STOP' : 'STOP, no program');
+    put(part.clock, `${(cpu.time / 1000).toFixed(2)} s, scan ${cpu.scanCount}`);
+    put(part.where, app.where());
+    put(part.holdButton, app.held ? 'Go on' : 'Hold');
+    part.runButton.classList.toggle('active', run);
+    part.stopButton.classList.toggle('active', !run);
+  }
+}
+return { INPUTS, OUTPUTS, wiringOf, ControllerPanel };
+})();
+
+// src/app/dock.js
+const module16 = (() => {
+// The area below the program: the selected element, messages, the tag table
+// and a look into the controller.
+
+const { INSTRUCTIONS, argType } = module1;
+const { checkTagName, fitsSize, parseAddress, resolveOperand } = module3;
+const { blockLabel, itemsOf, newFc, retype } = module4;
+const { TYPES, formatTime, formatValue } = module2;
+const { INPUTS, OUTPUTS } = module15;
+const { defineTag, renameInstance, renameTag, selected, tidyOperand } = module12;
+const { esc } = module14;
+
+const FAMILIES = [['NO', 'NC', 'P', 'N'], ['COIL', 'NCOIL', 'S', 'R'], ['P_TRIG', 'N_TRIG'], ['SR', 'RS'], ['TON', 'TOF', 'TP', 'TONR'], ['CTU', 'CTD', 'CTUD'], ['ADD', 'SUB', 'MUL', 'DIV', 'MOD']];
+const TABS = [['element', 'Element'], ['messages', 'Messages'], ['tags', 'Tags'], ['cycle', 'Scan cycle']];
+const options = (list, now) => list.map((v) => { const [value, text] = Array.isArray(v) ? v : [v, v]; return `<option value="${esc(value)}"${value === now ? ' selected' : ''}>${esc(text)}</option>`; }).join('');
+
+class Dock {
+  constructor(app, tabs, panel) {
+    this.app = app;
+    this.tabs = tabs;
+    this.panel = panel;
+    this.tab = 'element';
+    this.closed = false;
+    tabs.addEventListener('click', (e) => {
+      const button = e.target.closest('button');
+      if (button?.dataset.tab) this.show(button.dataset.tab);
+      if (button?.dataset.fold !== undefined) { this.closed = !this.closed; this.renderTabs(); }
+    });
+    panel.addEventListener('click', (e) => this.click(e));
+    panel.addEventListener('change', (e) => this.changed(e));
+  }
+
+  show(tab) {
+    this.tab = tab;
+    this.closed = false;
+    this.renderTabs();
+    this.render();
+  }
+
+  renderTabs() {
+    const { messages } = this.app.compiled;
+    const errors = messages.filter((m) => m.level === 'error').length;
+    const count = messages.length ? ` <span class="count ${errors ? 'error' : 'warning'}">${messages.length}</span>` : '';
+    this.tabs.parentElement.classList.toggle('closed', this.closed);
+    this.tabs.innerHTML = `${TABS.map(([id, text]) => `<button role="tab" data-tab="${id}" aria-selected="${id === this.tab && !this.closed}">${text}${id === 'messages' ? count : ''}</button>`).join('')}<button class="fold quiet" data-fold>${this.closed ? 'Show' : 'Hide'}</button>`;
+  }
+
+  render() {
+    this.renderTabs();
+    this.panel.innerHTML = this[this.tab]();
+    if (this.tab === 'tags') { this.markTags(); this.findLive(); }
+    if (this.tab === 'cycle') this.paintCycle();
+  }
+
+  // ---- the selected element
+
+  current() {
+    const { app } = this;
+    const net = app.cursor && app.network(app.cursor.network);
+    const items = net ? selected(net, app.cursor) : [];
+    return { net, items, item: items.length === 1 && !items[0].branches ? items[0] : null };
+  }
+
+  element() {
+    const { app } = this;
+    const { items, item } = this.current();
+    if (!item) {
+      return `<p>${items.length ? 'Several elements are selected. <b>Branch</b> puts a parallel way around them, <kbd>Del</kbd> removes them.' : 'Click an element to see what it does and to change it. Click a wire to choose where the next instruction goes.'}</p>
+        <ul class="keys"><li><kbd>C</kbd> normally open contact</li><li><kbd>X</kbd> normally closed contact</li><li><kbd>O</kbd> output coil</li><li><kbd>T</kbd> on-delay timer</li><li><kbd>B</kbd> parallel branch around the selection</li><li><kbd>V</kbd> output branch</li><li><kbd>N</kbd> new network</li><li><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> move, with <kbd>Shift</kbd> select more</li><li><kbd>Enter</kbd> edit the operand</li><li><kbd>Del</kbd> remove</li><li><kbd>Ctrl</kbd>+<kbd>C</kbd> <kbd>X</kbd> <kbd>V</kbd> copy, cut, paste</li><li><kbd>Ctrl</kbd>+<kbd>Z</kbd> <kbd>Y</kbd> undo, redo</li></ul>`;
+    }
+    const def = INSTRUCTIONS[item.type];
+    const family = FAMILIES.find((f) => f.includes(item.type));
+    const fields = [];
+    if (family) fields.push(`<label>Instruction<select data-set="type">${options(family.map((t) => [t, INSTRUCTIONS[t].name]), item.type)}</select></label>`);
+    if (def.types) fields.push(`<label>Data type<select data-set="dataType">${options(def.types, item.dataType)}</select></label>`);
+    if (def.ops) fields.push(`<label>Comparison<select data-set="op">${options(def.ops, item.op)}</select></label>`);
+    if (def.instance) fields.push(`<label>Name<input data-set="instance" value="${esc(item.instance)}"></label>`);
+    if (item.type === 'CALL') fields.push(`<label>Function<select data-set="fc">${options([['', 'Choose'], ...app.project.blocks.filter((b) => b.kind === 'FC').map((b) => [blockLabel(b), `${blockLabel(b)} ${b.name}`]), ['+', 'New function']], item.fc)}</select></label>`);
+    for (const a of def.args) {
+      const title = a.name === 'operand' ? 'Operand' : a.name === 'edge' ? 'Edge memory bit' : a.name;
+      fields.push(`<label class="wide">${title} (${argType(item, a)}${a.optional ? ', optional' : ''})<input data-set="arg" data-name="${a.name}" value="${esc(item.args[a.name])}" spellcheck="false"></label>`);
+    }
+    const problems = app.compiled.messages.filter((m) => m.item === item.id);
+    return `<p><b>${esc(def.name)}</b>. ${esc(def.help)}</p>${problems.map((m) => this.message(m)).join('')}<div class="fields">${fields.join('')}</div>`;
+  }
+
+  // ---- messages
+
+  message(m) {
+    const index = this.app.compiled.messages.indexOf(m);
+    const fix = m.undefinedTag ? `<button data-define="${index}">Define ${esc(m.undefinedTag)}</button>` : '';
+    return `<div class="message"><button data-go="${index}"><span class="level ${m.level}">${m.level === 'error' ? 'Error' : 'Warning'}</span><span class="where">${esc(m.where ?? '')}</span><span>${esc(m.text)}</span></button>${fix}</div>`;
+  }
+
+  messages() {
+    const { messages } = this.app.compiled;
+    return messages.length ? messages.map((m) => this.message(m)).join('') : '<p>No errors and no warnings. The program can be loaded.</p>';
+  }
+
+  // ---- tags
+
+  tags() {
+    const { project } = this.app;
+    const rows = project.tags.map((t, i) => `<tr data-tag="${i}"><td><input data-tag-set="name" value="${esc(t.name)}" aria-label="Name" spellcheck="false"></td><td><select data-tag-set="type" aria-label="Data type">${options(Object.keys(TYPES), t.type)}</select></td><td><input data-tag-set="address" value="${esc(t.address)}" aria-label="Address" spellcheck="false" size="8"></td><td class="live"></td><td><input data-tag-set="comment" value="${esc(t.comment)}" aria-label="Comment" size="34"></td><td><button class="quiet" data-tag-delete aria-label="Delete ${esc(t.name)}" title="Delete">✕</button></td></tr>`);
+    return `<table class="tag-table"><thead><tr><th>Name</th><th>Data type</th><th>Address</th><th>Value now</th><th>Comment</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table><p><button data-tag-add>Add a tag</button></p>`;
+  }
+
+  markTags() {
+    const { tags } = this.app.project;
+    for (const row of this.panel.querySelectorAll('[data-tag]')) {
+      const tag = tags[Number(row.dataset.tag)];
+      if (!tag) continue;
+      const nameProblem = checkTagName(tag.name, tags, tag);
+      const address = parseAddress(tag.address);
+      const addressProblem = !address ? 'No valid address' : fitsSize(address, tag.type) ? '' : `Does not have the size of ${tag.type}`;
+      const mark = (field, problem) => { const el = row.querySelector(`[data-tag-set=${field}]`); el.classList.toggle('wrong', Boolean(problem)); el.title = problem || ''; };
+      mark('name', nameProblem);
+      mark('address', addressProblem);
+    }
+  }
+
+  findLive() {
+    const { app } = this;
+    this.live = [...this.panel.querySelectorAll('[data-tag]')].map((row) => {
+      const tag = app.project.tags[Number(row.dataset.tag)];
+      const address = parseAddress(tag.address);
+      return { el: row.querySelector('.live'), ref: address && fitsSize(address, tag.type) ? resolveOperand(tag.address, {}, tag.type) : null };
+    });
+  }
+
+  // ---- the controller from inside
+
+  cycle() {
+    const { project } = this.app;
+    const phase = (id, text) => `<span class="phase" data-phase="${id}">${text}</span>`;
+    const bits = (list, area, first, second) => `<table class="bits"><tr><th>${area === 'I' ? 'Inputs' : 'Outputs'}</th>${list.map((t) => `<th>${t.key}</th>`).join('')}</tr>
+      <tr><th>${first}</th>${list.map((t) => `<td data-bit="${area}T${t.key}"></td>`).join('')}</tr><tr><th>${second}</th>${list.map((t) => `<td data-bit="${area}P${t.key}"></td>`).join('')}</tr></table>`;
+    return `<div class="cycle">${phase('in', '1. Read inputs')}→${phase('run', '2. Run the networks')}→${phase('out', '3. Write outputs')}<span id="phaseText"></span></div>
+      <div class="halves"><div>${bits(INPUTS, 'I', 'Terminal', 'Process image')}<br>${bits(OUTPUTS, 'Q', 'Terminal', 'Process image')}</div>
+      <div id="instances"></div>
+      <div><b>Settings</b> <small>apply after loading</small><div class="fields">
+        <label>Cycle time in ms<input type="number" min="1" max="1000" data-setting="cycleMs" value="${project.cycleMs}"></label>
+        <label>Retentive from %MB0, bytes<input type="number" min="0" max="8192" data-setting="retainBytes" value="${project.retainBytes}"></label>
+        <label class="check"><input type="checkbox" data-setting="clock"${project.clock ? ' checked' : ''}>Clock bits in %MB0, system bits in %MB1</label></div></div></div>`;
+  }
+
+  paintCycle() {
+    const { app, panel } = this;
+    const { cpu } = app;
+    const mid = Boolean(cpu.work);
+    const now = cpu.state !== 'RUN' ? '' : mid ? 'run' : app.held ? 'out' : '';
+    for (const el of panel.querySelectorAll('[data-phase]')) el.classList.toggle('now', el.dataset.phase === now);
+    panel.querySelector('#phaseText').textContent = cpu.state !== 'RUN' ? 'In STOP no scan runs and all outputs are off.' : app.held ? '' : 'Press Hold on the controller to go through a scan step by step.';
+    for (const el of panel.querySelectorAll('[data-bit]')) {
+      const [area, side, byte, , bit] = el.dataset.bit;
+      const read = (s) => (s === 'T' ? cpu.terminals : cpu.areas)[area].read('Bool', Number(byte), Number(bit));
+      const value = read(side);
+      el.textContent = value ? '1' : '0';
+      el.classList.toggle('one', value);
+      el.classList.toggle('differs', app.held && read('T') !== read('P'));
+    }
+    const rows = Object.keys(cpu.instances).map((name) => {
+      const i = { ...cpu.instances[name] };
+      const look = (m, type) => formatValue(type, cpu.peek(`${name}.${m}`, type));
+      return i.kind === 'timer'
+        ? `<tr><td>${esc(name)}</td><td class="num">${look('ET', 'Time')}</td><td class="num">of ${formatTime(i.PT)}</td><td class="num">Q ${cpu.peek(`${name}.Q`) ? 1 : 0}</td></tr>`
+        : `<tr><td>${esc(name)}</td><td class="num">CV ${i.CV}</td><td class="num">PV ${i.PV}</td><td class="num">QU ${Number(i.QU)} QD ${Number(i.QD)}</td></tr>`;
+    });
+    const html = `<table><tr><th colspan="4">Timers and counters</th></tr>${rows.join('') || '<tr><td>None in the loaded program.</td></tr>'}</table>`;
+    const box = panel.querySelector('#instances');
+    if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
+  }
+
+  paint() {
+    if (this.closed) return;
+    if (this.tab === 'cycle') this.paintCycle();
+    if (this.tab === 'tags') {
+      for (const { el, ref } of this.live ?? []) {
+        const text = ref ? formatValue(ref.type, this.app.cpu.peekRef(ref)) : '';
+        if (el.textContent !== text) el.textContent = text;
+      }
+    }
+  }
+
+  // ---- input
+
+  click(e) {
+    const { app } = this;
+    const button = e.target.closest('button');
+    if (!button) return;
+    const { messages } = app.compiled;
+    if (button.dataset.go) app.goTo(messages[Number(button.dataset.go)]);
+    if (button.dataset.define) {
+      const m = messages[Number(button.dataset.define)];
+      app.change((p) => defineTag(p, m.undefinedTag, m.wantType, m.direction));
+      app.toast(`${m.undefinedTag} is now ${app.project.tags.at(-1).address}.`);
+    }
+    if (button.dataset.tagAdd !== undefined) {
+      app.change((p) => {
+        let n = 1;
+        while (p.tags.some((t) => t.name.toLowerCase() === `tag_${n}`)) n++;
+        defineTag(p, `Tag_${n}`, 'Bool', 'edge');
+      });
+      const input = this.panel.querySelector('tbody tr:last-child input');
+      input.focus();
+      input.select();
+    }
+    if (button.dataset.tagDelete !== undefined) {
+      const index = Number(button.closest('[data-tag]').dataset.tag);
+      app.change((p) => { p.tags.splice(index, 1); });
+    }
+  }
+
+  changed(e) {
+    const { app } = this;
+    const { set, name, setting, tagSet } = e.target.dataset;
+    const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    if (tagSet) {
+      const index = Number(e.target.closest('[data-tag]').dataset.tag);
+      app.change((p) => {
+        if (tagSet === 'name') renameTag(p, index, value.trim());
+        else if (tagSet === 'address') p.tags[index].address = tidyOperand({ tags: [] }, value, '');
+        else p.tags[index][tagSet] = value;
+      }, { keepDock: true });
+      if (tagSet === 'address') e.target.value = app.project.tags[index].address;
+      this.markTags();
+      this.findLive();
+    } else if (setting) {
+      const number = Math.round(Number(value));
+      const ok = typeof value === 'boolean' || (Number.isFinite(number) && number >= Number(e.target.min) && number <= Number(e.target.max) && value !== '');
+      if (!ok) { e.target.value = app.project[setting]; app.toast(`Between ${e.target.min} and ${e.target.max}, please.`); return; }
+      app.change((p) => { p[setting] = typeof value === 'boolean' ? value : number; }, { keepDock: true });
+      if (typeof value !== 'boolean') e.target.value = number;
+    } else if (set) {
+      const { item } = this.current();
+      app.change((p) => {
+        const target = this.find(p, item.id);
+        if (set === 'type') retype(target, value, p);
+        else if (set === 'instance') renameInstance(p, target, value.trim());
+        else if (set === 'fc') target.fc = value === '+' ? blockLabel(newFc(p)) : value;
+        else if (set === 'arg') {
+          const def = INSTRUCTIONS[target.type].args.find((a) => a.name === name);
+          target.args[name] = tidyOperand(p, value, argType(target, def));
+        } else target[set] = value;
+      }, { keepDock: set === 'arg' || set === 'instance' });
+      if (set === 'arg') e.target.value = this.find(app.project, item.id).args[name];
+      else if (set !== 'instance') this.panel.querySelector(`[data-set="${set}"]`)?.focus();
+    }
+  }
+
+  find(project, id) {
+    for (const b of project.blocks) for (const n of b.networks) for (const i of itemsOf(n.rung)) if (i.id === id) return i;
+    return null;
+  }
+}
+return { Dock };
+})();
+
+// src/app/typing.js
+const module17 = (() => {
+// The text box that opens on an operand in the drawing, with suggestions.
+
+const { INSTRUCTIONS, argType } = module1;
+const { blockLabel, itemsOf, newFc } = module4;
+const { defineTag, renameInstance, suggest, tidyOperand } = module12;
+const { esc } = module14;
+const { fieldsOf } = module13;
+
+class Typing {
+  constructor(app) {
+    this.app = app;
+    this.now = null;
+  }
+
+  fields(network, itemId) {
+    const e = this.app.layouts.get(network)?.elements.find((x) => x.item.id === itemId);
+    return e ? { element: e, fields: fieldsOf(e.item, e) } : null;
+  }
+
+  // Opens the first field that still needs something, or the first of all.
+  openFirst(network, itemId, onlyEmpty = false) {
+    const found = this.fields(network, itemId);
+    if (!found) return false;
+    const { item } = found.element;
+    const text = (f) => (f.arg.name in item.args ? item.args[f.arg.name] : item[f.arg.name]);
+    const field = found.fields.find((f) => !text(f) && !f.arg.optional) ?? (onlyEmpty ? null : found.fields[0]);
+    return field ? this.open(network, itemId, field.arg.name) : false;
+  }
+
+  open(network, itemId, name) {
+    this.close(true);
+    const found = this.fields(network, itemId);
+    const field = found?.fields.find((f) => f.arg.name === name);
+    const canvas = document.querySelector(`.network[data-network="${network}"] .canvas`);
+    if (!field || !canvas) return false;
+    const { element } = found;
+    const { item } = element;
+    const width = Math.max(field.w, 150);
+    const shift = field.anchor === 'end' ? field.w - width : field.anchor === 'middle' ? (field.w - width) / 2 : 0;
+    const box = document.createElement('div');
+    box.className = 'typing';
+    box.style.cssText = `left:${Math.max(0, element.x + field.x + shift)}px;top:${element.y + field.y - 1}px;width:${width}px`;
+    const input = document.createElement('input');
+    input.value = name in item.args ? item.args[name] : item[name];
+    input.spellcheck = false;
+    input.autocomplete = 'off';
+    input.setAttribute('aria-label', name === 'operand' ? `Operand of ${INSTRUCTIONS[item.type].name}` : name);
+    input.placeholder = field.arg.type === 'Time' ? 'for example 5s' : field.arg.type === 'name' ? 'Name' : field.arg.type === 'block' ? 'FC' : 'Tag or address';
+    const list = document.createElement('ul');
+    list.className = 'choices';
+    list.setAttribute('role', 'listbox');
+    list.hidden = true;
+    box.append(input);
+    canvas.append(box);
+    document.body.append(list);
+    this.now = { network, item, name, arg: field.arg, input, list, box, choices: [], active: -1, before: input.value };
+    input.addEventListener('input', () => this.refresh());
+    input.addEventListener('keydown', (e) => this.key(e));
+    input.addEventListener('blur', () => { if (this.now?.input === input) this.commit(false); });
+    list.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const li = e.target.closest('li');
+      if (li) { this.now.active = Number(li.dataset.index); this.commit(true); }
+    });
+    this.refresh(true);
+    input.focus();
+    input.select();
+    return true;
+  }
+
+  refresh(all = false) {
+    const { app, now } = this;
+    const text = all ? '' : now.input.value;
+    if (now.arg.type === 'block') {
+      now.choices = app.project.blocks.filter((b) => b.kind === 'FC').map((b) => ({ text: blockLabel(b), note: b.name }));
+      now.choices.push({ text: 'New function', create: true });
+    } else now.choices = now.arg.type === 'name' ? [] : suggest(app.project, text, argType(now.item, now.arg), now.arg.dir);
+    // Only a brand-new name is chosen beforehand, so Enter defines it.
+    const typed = now.input.value.trim();
+    now.active = typed && now.choices.length === 1 && now.choices[0].define ? 0 : -1;
+    this.show();
+  }
+
+  show() {
+    const { list, choices, active, input } = this.now;
+    list.hidden = !choices.length;
+    list.innerHTML = choices.map((c, i) => `<li role="option" data-index="${i}" aria-selected="${i === active}" class="${i === active ? 'active' : ''}"><span>${c.define ? 'New tag ' : ''}${esc(c.text)}</span><small>${esc(c.define ? `${c.address} ${c.type}` : c.note ?? '')}</small></li>`).join('');
+    const r = input.getBoundingClientRect();
+    const below = window.innerHeight - r.bottom;
+    list.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - list.offsetWidth - 4))}px`;
+    list.style.top = below > 160 ? `${r.bottom + 2}px` : `${Math.max(4, r.top - list.offsetHeight - 2)}px`;
+    list.querySelector('.active')?.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  key(e) {
+    const { now } = this;
+    e.stopPropagation();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const n = now.choices.length;
+      if (n) now.active = e.key === 'ArrowDown' ? (now.active + 1) % n : (now.active <= 0 ? n : now.active) - 1;
+      this.show();
+    } else if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) {
+      e.preventDefault();
+      this.commit(true);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      this.close(false);
+      this.app.focusEditor();
+    }
+  }
+
+  close(save) {
+    if (save && this.now) this.commit(false);
+    const { now } = this;
+    this.now = null;
+    now?.box.remove();
+    now?.list.remove();
+  }
+
+  commit(goOn) {
+    const { app, now } = this;
+    if (!now) return;
+    const { network, item, name, arg, input, list, box } = now;
+    // Clicking elsewhere keeps the text but defines no tag for it.
+    const chosen = now.choices[now.active];
+    const choice = goOn || !chosen?.define ? chosen : null;
+    const text = input.value;
+    this.now = null;
+    list.remove();
+    app.change((p) => {
+      const target = p.blocks.flatMap((b) => b.networks).flatMap((n) => [...itemsOf(n.rung)]).find((i) => i.id === item.id);
+      if (!target) return;
+      if (arg.type === 'block') target.fc = choice?.create ? blockLabel(newFc(p)) : choice ? choice.text : text.trim().toUpperCase();
+      else if (arg.type === 'name') renameInstance(p, target, text.trim());
+      else {
+        if (choice?.define) defineTag(p, choice.text, choice.type, arg.dir);
+        target.args[name] = choice ? choice.text : tidyOperand(p, text, argType(target, arg));
+      }
+    });
+    box.remove();
+    if (!goOn) return;
+    const found = this.fields(network, item.id);
+    const rest = found ? found.fields.slice(found.fields.findIndex((f) => f.arg.name === name) + 1) : [];
+    const next = rest.find((f) => f.arg.name in found.element.item.args && !found.element.item.args[f.arg.name] && !f.arg.optional);
+    if (next) this.open(network, item.id, next.arg.name);
+    else app.focusEditor();
+  }
+}
+return { Typing };
+})();
+
+// src/app/editor.js
+const module18 = (() => {
+// The program area: draws the open block and turns clicks, drags and keys
+// into changes.
+
+const { INSTRUCTIONS } = module1;
+const { blockLabel, copyOfNetwork, itemsOf, locate, makeItem, moveItem, newNetwork } = module4;
+const { resolveOperand } = module3;
+const { between, branch, copy, insert, outputBranch, paste, remove, renewInstances, selected, step } = module12;
+const { drawNetwork, esc, liveParts, paint } = module14;
+const { layoutNetwork } = module13;
+const { Typing } = module17;
+
+const LETTERS = { c: 'NO', x: 'NC', o: 'COIL', t: 'TON' };
+
+class Editor {
+  constructor(app, root) {
+    this.app = app;
+    this.root = root;
+    this.typing = new Typing(app);
+    this.parts = [];
+    this.press = null;
+    this.drag = null;
+    this.clip = [];
+    root.addEventListener('pointerdown', (e) => this.down(e));
+    window.addEventListener('pointermove', (e) => this.move(e));
+    window.addEventListener('pointerup', (e) => this.up(e));
+    window.addEventListener('pointercancel', () => this.endDrag());
+    root.addEventListener('dblclick', (e) => {
+      const item = e.target.closest('[data-item]')?.dataset.item;
+      if (item && !this.typing.now) this.typing.openFirst(this.app.cursor.network, item);
+    });
+    root.addEventListener('click', (e) => this.click(e));
+    root.addEventListener('change', (e) => this.changed(e));
+    root.addEventListener('keydown', (e) => this.key(e));
+    root.addEventListener('scroll', () => this.typing.close(true));
+  }
+
+  // ---- drawing
+
+  render() {
+    const { app, root } = this;
+    const { block, project } = app;
+    const problems = new Map();
+    for (const m of app.compiled.messages) {
+      if (!m.item) continue;
+      if (!problems.has(m.item)) problems.set(m.item, []);
+      problems.get(m.item).push(m);
+    }
+    const byName = new Map(project.tags.map((t) => [t.name.toLowerCase(), t]));
+    const view = {
+      tag: (text) => byName.get(String(text ?? '').toLowerCase()),
+      blockName: (label) => project.blocks.find((b) => blockLabel(b) === label)?.name ?? '',
+      problems: (id) => problems.get(id),
+    };
+    app.layouts.clear();
+    const natural = block.networks.map((n) => layoutNetwork(n).width);
+    const minWidth = Math.max(560, ...natural);
+    const scroll = root.scrollTop;
+    const about = project.about && block.kind === 'OB' && block.number === 1
+      ? `<details class="about"${app.aboutOpen ? ' open' : ''}><summary>About this project</summary>${esc(project.about)}</details>` : '';
+    root.innerHTML = `<div class="block-head"><strong>${blockLabel(block)}</strong><input data-block-name value="${esc(block.name)}" aria-label="Block name" maxlength="60" spellcheck="false"><span>${this.describe(block)}</span></div>${about}
+      ${block.networks.map((n, i) => {
+        const layout = layoutNetwork(n, { minWidth });
+        app.layouts.set(n.id, layout);
+        return `<section class="network" data-network="${n.id}" aria-label="Network ${i + 1}">
+          <div class="net-head"><b>Network ${i + 1}</b><input data-net-title value="${esc(n.title)}" placeholder="Title" aria-label="Title of network ${i + 1}">
+          ${n.comment ? '' : '<button class="quiet extra" data-net="note">Comment</button>'}<button class="quiet extra" data-net="up" title="Move up" aria-label="Move network up"${i ? '' : ' disabled'}>↑</button><button class="quiet extra" data-net="down" title="Move down" aria-label="Move network down"${i < block.networks.length - 1 ? '' : ' disabled'}>↓</button><button class="quiet extra" data-net="copy">Duplicate</button><button class="quiet" data-net="delete" title="Delete this network" aria-label="Delete network ${i + 1}">✕</button></div>
+          ${n.comment ? `<textarea class="net-note" data-net-note rows="1" aria-label="Comment on network ${i + 1}">${esc(n.comment)}</textarea>` : ''}
+          <div class="canvas">${drawNetwork(layout, view)}</div></section>`;
+      }).join('')}<button class="add-network" data-net="add">Add a network</button>`;
+    root.querySelector('.about')?.addEventListener('toggle', (e) => { app.aboutOpen = e.target.open; });
+    for (const note of root.querySelectorAll('.net-note')) if (note.scrollHeight) note.style.height = `${note.scrollHeight + 2}px`;
+    root.scrollTop = scroll;
+    this.collect();
+    this.markCursor();
+  }
+
+  describe(block) {
+    if (block.kind === 'FC') return 'Runs only while a CALL box has power.';
+    return block.number === 1 ? 'Runs once in every scan.' : 'Runs once when the controller goes from STOP to RUN.';
+  }
+
+  collect() {
+    const { app } = this;
+    const items = new Map(app.block.networks.flatMap((n) => [...itemsOf(n.rung)]).map((i) => [i.id, i]));
+    const { program } = app.cpu;
+    const lookup = (text, type) => {
+      if (!program) return null;
+      const ref = resolveOperand(text, { tags: program.tags, instances: program.instances }, type);
+      return ref.error || (ref.kind === 'member' && !app.cpu.instances[ref.instance]) ? null : ref;
+    };
+    this.parts = app.monitoring ? [liveParts(this.root, items, lookup)] : [];
+    this.paint();
+  }
+
+  paint() {
+    const { app } = this;
+    for (const p of this.parts) paint(p, app.monitoring ? app.cpu : null);
+  }
+
+  markCursor() {
+    const { app, root } = this;
+    root.querySelectorAll('.picked, .caret, .here').forEach((el) => el.classList.remove('picked', 'caret', 'here'));
+    const c = app.cursor;
+    const net = c && app.network(c.network);
+    const box = net && root.querySelector(`[data-network="${c.network}"]`);
+    if (!box) return;
+    box.classList.add('here');
+    if (c.from === c.to) box.querySelector(`.slot[data-series="${c.series}"][data-index="${c.from}"]`)?.classList.add('caret');
+    else for (const item of itemsOf({ items: selected(net, c) })) box.querySelector(`[data-item="${item.id}"]`)?.classList.add('picked');
+  }
+
+  markRan(network) {
+    this.root.querySelector('.ran')?.classList.remove('ran');
+    if (!network) return;
+    const el = this.root.querySelector(`[data-network="${network}"]`);
+    el?.classList.add('ran');
+    el?.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  select(cursor, scroll = false) {
+    this.app.cursor = cursor;
+    this.markCursor();
+    this.app.dock.tab === 'element' && this.app.dock.render();
+    if (scroll) this.root.querySelector('.picked, .caret')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }
+
+  // ---- commands, also used by the toolbar
+
+  // The place for the next instruction: the cursor, or the end of the last network.
+  place() {
+    const { app } = this;
+    if (app.cursor && app.network(app.cursor.network)) return app.cursor;
+    const net = app.block.networks.at(-1);
+    const end = net.rung.items.length;
+    return { network: net.id, series: net.rung.id, from: end, to: end };
+  }
+
+  insert(type, at = this.place()) {
+    const { app } = this;
+    this.typing.close(true);
+    let item;
+    const next = app.change((p) => {
+      item = makeItem(type, p);
+      return insert(app.networkIn(p, at.network), at, item);
+    });
+    if (!next) { app.toast('Nothing can go there.'); return; }
+    this.select(next, true);
+    if (!this.typing.openFirst(at.network, item.id, true)) app.focusEditor();
+  }
+
+  run(command, failure) {
+    const { app } = this;
+    this.typing.close(true);
+    const at = this.place();
+    const next = app.change((p) => command(app.networkIn(p, at.network), at, p));
+    if (next) this.select(next, true);
+    else if (failure) app.toast(failure);
+    app.focusEditor();
+    return next;
+  }
+
+  branch() { this.run(branch, 'Select the elements that the new branch goes around, then press Branch.'); }
+
+  outputBranch() { this.run(outputBranch, 'An output branch cannot start inside a parallel branch.'); }
+
+  remove() { return this.run(remove); }
+
+  copy() {
+    const net = this.app.cursor && this.app.network(this.app.cursor.network);
+    const clip = net ? copy(net, this.app.cursor) : [];
+    if (clip.length) this.clip = clip;
+    return clip.length > 0;
+  }
+
+  paste() { if (this.clip.length) this.run((net, at, p) => paste(p, net, at, this.clip), 'This cannot go there.'); }
+
+  addNetwork(after = this.app.cursor?.network) {
+    const { app } = this;
+    this.typing.close(true);
+    const net = app.change((p) => {
+      const { networks } = app.blockIn(p);
+      const n = newNetwork();
+      const index = networks.findIndex((x) => x.id === after);
+      networks.splice(index < 0 ? networks.length : index + 1, 0, n);
+      return n;
+    });
+    this.select({ network: net.id, series: net.rung.id, from: 0, to: 0 }, true);
+    app.focusEditor();
+  }
+
+  // ---- pointer
+
+  down(e) {
+    if (e.button !== 0 || e.target.closest('input, textarea, button, summary, .typing')) return;
+    const net = e.target.closest('.network');
+    this.typing.close(true);
+    if (!net) return;
+    const slot = e.target.closest('.slot');
+    this.press = {
+      x: e.clientX, y: e.clientY, shift: e.shiftKey, touch: e.pointerType === 'touch', network: net.dataset.network,
+      item: e.target.closest('[data-item]')?.dataset.item, arg: e.target.closest('[data-arg]')?.dataset.arg,
+      slot: slot && { series: slot.dataset.series, index: Number(slot.dataset.index) },
+    };
+  }
+
+  startFromPalette(e, type) {
+    this.typing.close(true);
+    this.press = { x: e.clientX, y: e.clientY, type, touch: e.pointerType === 'touch' };
+  }
+
+  move(e) {
+    const { press } = this;
+    if (!press || press.touch || (!press.item && !press.type)) return;
+    if (!this.drag) {
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6) return;
+      const net = press.item && this.app.network(press.network);
+      const type = press.type ?? locate(net, press.item)?.item.type;
+      const ghost = document.createElement('div');
+      ghost.className = 'ghost';
+      ghost.textContent = INSTRUCTIONS[type].label ?? INSTRUCTIONS[type].name;
+      document.body.append(ghost);
+      document.body.classList.add('dragging');
+      this.drag = { ghost, target: null };
+    }
+    this.drag.ghost.style.left = `${e.clientX + 12}px`;
+    this.drag.ghost.style.top = `${e.clientY + 10}px`;
+    this.aim(e);
+  }
+
+  aim(e) {
+    const net = document.elementFromPoint(e.clientX, e.clientY)?.closest('.network');
+    let best = null;
+    for (const el of net?.querySelectorAll('.slot') ?? []) {
+      const r = el.getBoundingClientRect();
+      const d = Math.hypot(r.x + r.width / 2 - e.clientX, (r.y + r.height / 2 - e.clientY) * 1.4);
+      if (!best || d < best.d) best = { d, el };
+    }
+    this.root.querySelector('.slot.target')?.classList.remove('target');
+    best?.el.classList.add('target');
+    this.drag.target = best && { network: net.dataset.network, series: best.el.dataset.series, from: Number(best.el.dataset.index), to: Number(best.el.dataset.index) };
+  }
+
+  endDrag() {
+    this.drag?.ghost.remove();
+    document.body.classList.remove('dragging');
+    this.root.querySelector('.slot.target')?.classList.remove('target');
+    const { press, drag } = this;
+    this.press = null;
+    this.drag = null;
+    return { press, drag };
+  }
+
+  up(e) {
+    if (!this.press || e.button > 0) return;
+    const { app } = this;
+    const { press, drag } = this.endDrag();
+    app.flush();
+    if (drag) {
+      this.dropped = true;
+      setTimeout(() => { this.dropped = false; }, 0);
+      const { target } = drag;
+      if (!target) return;
+      if (press.type) this.insert(press.type, target);
+      else {
+        const ok = app.change((p) => moveItem(app.networkIn(p, press.network), press.item, app.networkIn(p, target.network), target.series, target.from));
+        if (!ok) app.toast('It cannot go there.');
+        const net = app.network(target.network);
+        const at = net && locate(net, press.item);
+        if (at) this.select({ network: net.id, series: at.series.id, from: at.index, to: at.index + 1 });
+        app.focusEditor();
+      }
+      return;
+    }
+    if (press.type) return;
+    const net = app.network(press.network);
+    if (!net) return;
+    if (press.item) {
+      const at = locate(net, press.item);
+      if (!at) return;
+      const c = app.cursor;
+      const old = press.shift && c?.network === net.id && selected(net, c)[0];
+      this.select((old && between(net, old.id, press.item)) || { network: net.id, series: at.series.id, from: at.index, to: at.index + 1 });
+      if (press.arg && !press.shift) { this.typing.open(net.id, press.item, press.arg); return; }
+    } else if (press.slot) this.select({ network: net.id, series: press.slot.series, from: press.slot.index, to: press.slot.index });
+    else {
+      const last = app.layouts.get(net.id).slots.filter((s) => s.series === net.rung.id).at(-1);
+      this.select({ network: net.id, series: net.rung.id, from: last.index, to: last.index });
+    }
+    app.focusEditor();
+  }
+
+  click(e) {
+    const { app } = this;
+    const button = e.target.closest('[data-net]');
+    if (!button) return;
+    const id = button.closest('.network')?.dataset.network;
+    const act = button.dataset.net;
+    if (act === 'add') { this.addNetwork(app.block.networks.at(-1).id); return; }
+    if (act === 'note') {
+      app.change((p) => { app.networkIn(p, id).comment = 'Comment'; });
+      const note = this.root.querySelector(`[data-network="${id}"] textarea`);
+      note.focus();
+      note.select();
+      return;
+    }
+    const next = app.change((p) => {
+      const { networks } = app.blockIn(p);
+      const i = networks.findIndex((n) => n.id === id);
+      if (act === 'delete') {
+        networks.splice(i, 1);
+        if (!networks.length) networks.push(newNetwork());
+        return networks[Math.min(i, networks.length - 1)];
+      }
+      if (act === 'copy') {
+        const n = copyOfNetwork(networks[i]);
+        renewInstances(p, n.rung.items);
+        networks.splice(i + 1, 0, n);
+        return n;
+      }
+      const [n] = networks.splice(i, 1);
+      networks.splice(act === 'up' ? i - 1 : i + 1, 0, n);
+      return n;
+    });
+    this.select({ network: next.id, series: next.rung.id, from: 0, to: 0 }, true);
+    app.focusEditor();
+  }
+
+  changed(e) {
+    const { app } = this;
+    const el = e.target;
+    const id = el.closest('.network')?.dataset.network;
+    const { value } = el;
+    // The page already shows these texts, so only the project needs them.
+    if (el.dataset.blockName !== undefined) app.change((p) => { app.blockIn(p).name = value.trim(); }, { keepEditor: true });
+    if (el.dataset.netTitle !== undefined) app.change((p) => { app.networkIn(p, id).title = value.trim(); }, { keepEditor: true });
+    if (el.dataset.netNote !== undefined) app.change((p) => { app.networkIn(p, id).comment = value.trim(); });
+  }
+
+  // ---- keys
+
+  key(e) {
+    if (e.target !== this.root) {
+      if (e.key === 'Enter' && e.target.matches('input[data-net-title], input[data-block-name]')) { e.target.blur(); this.app.focusEditor(); }
+      return;
+    }
+    const { app } = this;
+    const arrow = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
+    const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+    const letter = e.key.toLowerCase();
+    const done = () => e.preventDefault();
+    if (arrow && plain) {
+      done();
+      if (e.shiftKey && (arrow === 'left' || arrow === 'right')) this.extend(arrow);
+      else this.go(arrow);
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && plain) {
+      done();
+      if (!app.cursor) return;
+      const net = app.network(app.cursor.network);
+      if (app.cursor.from === app.cursor.to && !net.rung.items.length && app.block.networks.length > 1) {
+        this.root.querySelector(`[data-network="${net.id}"] [data-net=delete]`).click();
+      } else this.remove();
+    } else if ((e.key === 'Enter' || e.key === 'F2') && plain) {
+      done();
+      const { net, item } = app.dock.current();
+      if (item) this.typing.openFirst(net.id, item.id);
+    } else if (e.key === 'Escape') this.select(null);
+    else if ((e.ctrlKey || e.metaKey) && !e.altKey && 'cxv'.includes(letter)) {
+      if (letter === 'c' && this.copy()) done();
+      if (letter === 'x' && this.copy()) { done(); this.remove(); }
+      if (letter === 'v' && this.clip.length) { done(); this.paste(); }
+    } else if (plain && !e.repeat) {
+      if (LETTERS[letter]) { done(); this.insert(LETTERS[letter]); }
+      if (letter === 'b') { done(); this.branch(); }
+      if (letter === 'v') { done(); this.outputBranch(); }
+      if (letter === 'n') { done(); this.addNetwork(); }
+    }
+  }
+
+  extend(arrow) {
+    const { app } = this;
+    const c = app.cursor;
+    const net = c && app.network(c.network);
+    if (!net) return;
+    const { length } = selected(net, { ...c, from: 0, to: Infinity });
+    this.select(arrow === 'right' ? { ...c, to: Math.min(length, c.to + 1) } : { ...c, from: Math.max(0, c.from - 1) }, true);
+  }
+
+  go(arrow) {
+    const { app } = this;
+    const { networks } = app.block;
+    const c = app.cursor && app.network(app.cursor.network) ? app.cursor : null;
+    if (!c) { this.select({ network: networks[0].id, series: networks[0].rung.id, from: 0, to: 0 }, true); return; }
+    const net = app.network(c.network);
+    let next = step(net, app.layouts.get(net.id), c, arrow);
+    const other = networks[networks.indexOf(net) + (arrow === 'down' ? 1 : arrow === 'up' ? -1 : 0)];
+    if (!next && other && other !== net) next = { network: other.id, series: other.rung.id, from: 0, to: 0 };
+    if (next) this.select(next, true);
+  }
+}
+return { Editor };
+})();
+
+// src/app/palette.js
+const module19 = (() => {
+// The instruction list on the left.
+
+const { GROUPS, INSTRUCTIONS } = module1;
+const { esc } = module14;
+
+function tileIcon(type) {
+  const { shape, glyph, label } = INSTRUCTIONS[type];
+  const wide = (glyph ?? '').length > 1;
+  const text = (t) => `<text x="23" y="17" text-anchor="middle"${t.length > 5 ? ' textLength="34" lengthAdjust="spacingAndGlyphs"' : ''}>${t}</text>`;
+  const body = {
+    contact: () => (wide ? `<path class="ink" d="M2 13h7M37 13h7M9 4v18M37 4v18"/>${text(glyph)}` : `<path class="ink" d="M2 13h13M31 13h13M15 4v18M31 4v18${glyph === '/' ? 'M17 20L29 6' : ''}"/>${glyph && glyph !== '/' ? text(glyph) : ''}`),
+    coil: () => `<path class="ink" d="M2 13h11M33 13h11M17 4Q9 13 17 22M29 4Q37 13 29 22${glyph === '/' ? 'M18 19L28 7' : ''}"/>${glyph && glyph !== '/' ? text(glyph) : ''}`,
+    compare: () => `<path class="ink" d="M2 13h7M37 13h7M9 3v20M37 3v20"/>${text('&gt;=')}`,
+    box: () => `<path class="ink" d="M3 2h40v22h-40z"/>${text(label)}`,
+  };
+  return `<svg viewBox="0 0 46 26" aria-hidden="true">${body[shape]()}</svg>`;
+}
+
+function drawPalette(root) {
+  root.innerHTML = GROUPS.map((group) => `<details open><summary>${group}</summary><div class="tiles">${Object.entries(INSTRUCTIONS).filter(([, d]) => d.group === group)
+    .map(([type, d]) => `<button class="tile" data-insert="${type}" title="${esc(`${d.name}. ${d.help}`)}">${tileIcon(type)}<span>${esc(d.name)}</span></button>`).join('')}</div></details>`).join('');
+}
+return { tileIcon, drawPalette };
+})();
+
+// src/app/main.js
+const module20 = (() => {
+// Ties everything together: the project with its history, the controller and
+// its clock, and the parts of the page.
+
+const { compile } = module5;
+const { Cpu } = module9;
+const { EXAMPLES } = module11;
+const { GROUPS, INSTRUCTIONS } = module1;
+const { blockLabel, newFc, newProject, newStartup, programText, readProject } = module4;
+const { ControllerPanel } = module15;
+const { Dock } = module16;
+const { History } = module12;
+const { Editor } = module18;
+const { blockTitle, esc } = module14;
+const { drawPalette, tileIcon } = module19;
+
+const $ = (id) => document.getElementById(id);
+const STORE = 'plc-simulator';
+const remember = (key, value) => { try { localStorage.setItem(`${STORE}-${key}`, value); } catch { /* private window: nothing is kept */ } };
+const recall = (key) => { try { return localStorage.getItem(`${STORE}-${key}`); } catch { return null; } };
+
+class App {
+  constructor() {
+    this.cpu = new Cpu();
+    this.layouts = new Map();
+    this.speed = 1;
+    this.held = false;
+    this.debt = 0;
+    this.aboutOpen = true;
+    this.cursor = null;
+    this.waiting = new Map();
+    this.reads = new Map();
+    this.dirty = new Set();
+    this.busy = null;
+    this.history = new History(newProject());
+    this.compiled = compile(this.project);
+    this.text = programText(this.project);
+    this.blockId = this.project.blocks[0].id;
+    this.editor = new Editor(this, $('editor'));
+    this.dock = new Dock(this, $('tabs'), $('panel'));
+    this.panel = new ControllerPanel(this, $('controller'));
+    this.areas = { editor: $('editor'), dock: $('dock'), controller: $('controller'), blocks: $('blocks') };
+  }
+
+  // ---- project
+
+  get project() { return this.history.project; }
+  get block() { return this.project.blocks.find((b) => b.id === this.blockId) ?? this.project.blocks[0]; }
+  blockIn(project) { return project.blocks.find((b) => b.id === this.block.id); }
+  networkIn(project, id) { return project.blocks.flatMap((b) => b.networks).find((n) => n.id === id); }
+  network(id) { return this.block.networks.find((n) => n.id === id); }
+  get monitoring() { return this.cpu.state === 'RUN' && this.cpu.program?.text === this.text; }
+
+  change(edit, { keepDock = false, keepEditor = false } = {}) {
+    const before = this.project;
+    const result = this.history.change(edit);
+    if (this.project !== before) this.refresh({ keepDock, keepEditor });
+    return result;
+  }
+
+  refresh({ keepDock = false, keepEditor = false } = {}) {
+    this.compiled = compile(this.project);
+    this.text = programText(this.project);
+    if (this.cursor && !this.network(this.cursor.network)) this.cursor = null;
+    if (keepEditor) this.editor.collect(); else this.draw('editor');
+    if (keepDock) this.dock.renderTabs(); else this.draw('dock');
+    this.draw('blocks');
+    this.draw('controller');
+    this.showSync();
+    remember('project', JSON.stringify(this.project));
+  }
+
+  // A part of the page is not redrawn while the mouse button is down in it,
+  // because the click would then hit nothing.
+  draw(part) {
+    if (this.busy === part) { this.dirty.add(part); return; }
+    if (part === 'editor') this.editor.render();
+    if (part === 'dock') this.dock.render();
+    if (part === 'controller') this.panel.render();
+    if (part === 'blocks') this.drawBlocks();
+  }
+
+  flush() {
+    this.busy = null;
+    const parts = [...this.dirty];
+    this.dirty.clear();
+    parts.forEach((p) => this.draw(p));
+  }
+
+  open(project, { start = false } = {}) {
+    this.editor.typing.close(false);
+    this.cpu.stop();
+    this.cpu = new Cpu();
+    this.waiting.clear();
+    this.reads.clear();
+    this.held = false;
+    this.history = new History(project);
+    this.blockId = project.blocks[0].id;
+    this.cursor = null;
+    this.aboutOpen = true;
+    this.panel.rest();
+    this.refresh();
+    $('editor').scrollTop = 0;
+    if (start) this.loadAndRun();
+  }
+
+  // ---- controller
+
+  loadAndRun() {
+    this.editor.typing.close(true);
+    const { ok, program, messages } = this.compiled;
+    if (!ok) {
+      const n = messages.filter((m) => m.level === 'error').length;
+      this.dock.show('messages');
+      this.toast(n === 1 ? 'Not loaded: one error is left.' : `Not loaded: ${n} errors are left.`);
+      return;
+    }
+    this.cpu.stop();
+    this.cpu.download(program);
+    this.cpu.run();
+    this.held = false;
+    this.debt = 0;
+    this.stateChanged();
+  }
+
+  runCpu() {
+    if (!this.cpu.program) { this.loadAndRun(); return; }
+    if (this.cpu.run()) { this.debt = 0; this.stateChanged(); }
+  }
+
+  stopCpu() { this.cpu.stop(); this.stateChanged(); }
+
+  resetMemory() {
+    this.cpu.memoryReset();
+    this.stateChanged();
+    this.toast('All memory is cleared. The controller is in STOP.');
+  }
+
+  toggleHold() {
+    this.held = !this.held;
+    if (!this.held) this.cpu.finishScan();
+    this.stateChanged();
+  }
+
+  stepNetwork() {
+    if (!this.ready()) return;
+    this.held = true;
+    const at = this.cpu.stepNetwork();
+    this.afterStep(at);
+  }
+
+  stepScan() {
+    if (!this.ready()) return;
+    this.held = true;
+    this.cpu.finishScan();
+    this.afterStep(null);
+  }
+
+  ready() {
+    if (this.cpu.state === 'RUN') return true;
+    this.toast('The controller is in STOP. Press RUN first.');
+    return false;
+  }
+
+  afterStep(at) {
+    const block = at && this.project.blocks.find((b) => blockLabel(b) === at.block);
+    if (block && block.id !== this.block.id && this.monitoring) this.openBlock(block.id);
+    this.stateChanged();
+    this.settle();
+    this.editor.markRan(at?.network);
+  }
+
+  where() {
+    if (this.cpu.state !== 'RUN' || !this.held) return '';
+    const at = this.cpu.position;
+    return at ? `${at.block}, network ${at.number} is done. The outputs still have their old state.` : 'The scan is over, the outputs are written.';
+  }
+
+  stateChanged() {
+    this.editor.markRan(null);
+    this.editor.collect();
+    this.showSync();
+    this.panel.paint();
+    this.dock.paint();
+  }
+
+  inputState(key) { const [byte, bit] = key.split('.').map(Number); return this.waiting.get(key)?.value ?? this.cpu.input(byte, bit); }
+
+  setInput(key, on) {
+    this.waiting.delete(key);
+    this.cpu.setInput(...key.split('.').map(Number), on);
+    this.reads.set(key, this.cpu.scanCount + (this.cpu.work ? 2 : 1));
+  }
+
+  // A short press must not get lost between two scans, so the button is let
+  // go only after a scan has read it.
+  releaseInput(key, rest) {
+    if (this.cpu.state === 'RUN' && this.cpu.scanCount < (this.reads.get(key) ?? 0)) this.waiting.set(key, { value: rest });
+    else this.setInput(key, rest);
+  }
+
+  settle() {
+    for (const [key, { value }] of this.waiting) {
+      if (this.cpu.state !== 'RUN' || this.cpu.scanCount >= this.reads.get(key)) this.setInput(key, value);
+    }
+  }
+
+  tick(dt) {
+    const { cpu } = this;
+    if (cpu.state === 'RUN' && !this.held) {
+      const { cycleMs } = cpu.program;
+      this.debt += (Math.min(dt, 250) * this.speed) / cycleMs;
+      const until = performance.now() + 12;
+      while (this.debt >= 1) {
+        cpu.scan();
+        this.debt--;
+        if (this.waiting.size) this.settle();
+        if (performance.now() > until) { this.debt = 0; break; }
+      }
+    }
+    this.editor.paint();
+    this.panel.paint();
+    this.dock.paint();
+  }
+
+  // ---- the rest of the page
+
+  showSync() {
+    const el = $('sync');
+    const { program } = this.cpu;
+    const stale = program && program.text !== this.text;
+    el.textContent = !program ? 'Nothing is loaded yet' : stale ? 'Changes are not loaded' : 'The controller has this program';
+    el.classList.toggle('stale', Boolean(stale));
+    $('undo').disabled = !this.history.past.length;
+    $('redo').disabled = !this.history.future.length;
+    if (document.activeElement !== $('projectName')) $('projectName').value = this.project.name;
+  }
+
+  drawBlocks() {
+    const { messages } = this.compiled;
+    $('blocks').innerHTML = `${this.project.blocks.map((b) => `<div class="block-row${b.id === this.block.id ? ' open' : ''}"><button class="quiet" data-block="${b.id}">${esc(blockTitle(b))}${messages.some((m) => m.block === b.id) ? ' <span class="dot" title="Has messages">●</span>' : ''}</button>${b.kind === 'OB' && b.number === 1 ? '' : `<button class="quiet" data-block-delete="${b.id}" title="Delete ${blockLabel(b)}" aria-label="Delete ${blockLabel(b)}">✕</button>`}</div>`).join('')}
+      <div class="add-row"><button data-block-add="fc">New function</button>${this.project.blocks.some((b) => b.number === 100 && b.kind === 'OB') ? '' : '<button data-block-add="startup">Startup</button>'}</div>`;
+  }
+
+  openBlock(id) {
+    this.blockId = id;
+    this.cursor = null;
+    this.draw('editor');
+    this.draw('blocks');
+    if (this.dock.tab === 'element') this.draw('dock');
+  }
+
+  goTo(m) {
+    if (!m) return;
+    if (m.tag !== undefined) {
+      this.dock.show('tags');
+      this.dock.panel.querySelector(`[data-tag="${m.tag}"] input`)?.focus();
+      return;
+    }
+    if (m.block && m.block !== this.block.id) this.openBlock(m.block);
+    this.show('program');
+    const element = this.layouts.get(m.network)?.elements.find((e) => e.item.id === m.item);
+    if (element) {
+      this.editor.select({ network: m.network, series: element.series, from: element.index, to: element.index + 1 }, true);
+      if (!m.arg || !this.editor.typing.open(m.network, m.item, m.arg)) this.focusEditor();
+      return;
+    }
+    const series = this.layouts.get(m.network)?.series.find((s) => s.id === m.item);
+    if (series) { this.editor.select({ network: m.network, series: series.id, from: 0, to: 0 }, true); this.focusEditor(); }
+  }
+
+  focusEditor() { $('editor').focus({ preventScroll: true }); }
+
+  show(view) {
+    document.body.dataset.view = view;
+    for (const b of document.querySelectorAll('[data-show]')) b.setAttribute('aria-pressed', String(b.dataset.show === view));
+  }
+
+  toast(text) {
+    const el = $('toast');
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
+  }
+
+  undo(way) {
+    this.editor.typing.close(true);
+    const before = this.project.io;
+    if (this.history[way]()) {
+      this.refresh();
+      if (JSON.stringify(before) !== JSON.stringify(this.project.io)) this.panel.rest();
+    }
+  }
+
+  save() {
+    this.editor.typing.close(true);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(this.project, null, 1)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${this.project.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'project'}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+const app = new App();
+
+// ---- toolbar
+
+const quick = [['NO', 'Normally open contact (C)'], ['NC', 'Normally closed contact (X)'], ['COIL', 'Output coil (O)'], ['TON', 'On-delay timer (T)']];
+$('tools').innerHTML = `${quick.map(([type, title]) => `<button class="tile" data-insert="${type}" title="${title}" aria-label="${title}">${tileIcon(type)}</button>`).join('')}
+  <select id="more" aria-label="Insert another instruction"><option value="">More</option>${GROUPS.map((g) => `<optgroup label="${g}">${Object.entries(INSTRUCTIONS).filter(([, d]) => d.group === g).map(([t, d]) => `<option value="${t}">${esc(d.name)}</option>`).join('')}</optgroup>`).join('')}</select>
+  <span class="sep"></span><button data-command="branch" title="Puts a parallel way around the selected elements (B)">Branch</button><button data-command="outputBranch" title="Splits the rung to a further output (V)">Output branch</button>
+  <button data-command="remove" title="Removes the selection (Del)">Delete</button><span class="sep"></span><button data-command="addNetwork" title="New network below this one (N)">Network</button>`;
+$('tools').addEventListener('click', (e) => {
+  const button = e.target.closest('button');
+  if (button?.dataset.command) app.editor[button.dataset.command]();
+});
+$('more').addEventListener('change', (e) => { const type = e.target.value; e.target.value = ''; if (type) app.editor.insert(type); });
+
+drawPalette($('palette'));
+for (const root of [$('palette'), $('tools')]) {
+  root.addEventListener('pointerdown', (e) => {
+    const type = e.target.closest('[data-insert]')?.dataset.insert;
+    if (type && e.button === 0) app.editor.startFromPalette(e, type);
+  });
+  root.addEventListener('click', (e) => {
+    const type = e.target.closest('[data-insert]')?.dataset.insert;
+    if (!type || app.editor.dropped) return;
+    app.show('program');
+    app.editor.insert(type);
+  });
+}
+
+$('blocks').addEventListener('click', (e) => {
+  const { block, blockDelete, blockAdd } = e.target.closest('button')?.dataset ?? {};
+  if (block) { app.editor.typing.close(true); app.openBlock(block); app.show('program'); }
+  if (blockAdd) app.openBlock(app.change((p) => (blockAdd === 'fc' ? newFc(p) : newStartup(p))).id);
+  if (blockDelete) {
+    app.change((p) => { p.blocks = p.blocks.filter((b) => b.id !== blockDelete); });
+    app.toast('The block is deleted. Undo brings it back.');
+  }
+});
+
+// ---- top bar
+
+$('examples').innerHTML = `<option value="">Examples</option>${EXAMPLES.map((e) => `<option value="${e.id}" title="${esc(e.text)}">${esc(e.title)}</option>`).join('')}`;
+const mayReplace = () => !app.history.past.length || window.confirm('Close this project? Save it first if you want to keep it.');
+$('examples').addEventListener('change', (e) => {
+  const example = EXAMPLES.find((x) => x.id === e.target.value);
+  e.target.value = '';
+  if (example && mayReplace()) { app.open(example.make(), { start: true }); app.show('program'); }
+});
+$('new').addEventListener('click', () => { if (mayReplace()) app.open(newProject()); });
+$('open').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', async (e) => {
+  const [file] = e.target.files;
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const project = readProject(await file.text());
+    if (mayReplace()) app.open(project);
+  } catch (error) { app.toast(error.message); }
+});
+$('save').addEventListener('click', () => app.save());
+$('undo').addEventListener('click', () => app.undo('undo'));
+$('redo').addEventListener('click', () => app.undo('redo'));
+$('load').addEventListener('click', () => app.loadAndRun());
+$('projectName').addEventListener('change', (e) => app.change((p) => { p.name = e.target.value.trim() || 'Project'; }, { keepEditor: true, keepDock: true }));
+const useTheme = (theme) => { document.documentElement.dataset.theme = theme; };
+useTheme(recall('theme') ?? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+$('theme').addEventListener('click', () => {
+  useTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  remember('theme', document.documentElement.dataset.theme);
+});
+document.querySelector('.views').addEventListener('click', (e) => { const view = e.target.dataset?.show; if (view) app.show(view); });
+
+document.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.target.matches('input, textarea')) return;
+  const key = e.key.toLowerCase();
+  if (key === 'z') { e.preventDefault(); app.undo(e.shiftKey ? 'redo' : 'undo'); }
+  if (key === 'y') { e.preventDefault(); app.undo('redo'); }
+  if (key === 's') { e.preventDefault(); app.save(); }
+});
+
+document.addEventListener('pointerdown', (e) => {
+  app.busy = Object.keys(app.areas).find((k) => app.areas[k].contains(e.target)) ?? null;
+}, true);
+for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => setTimeout(() => app.flush(), 0));
+
+// ---- start
+
+app.show('program');
+let kept = null;
+try { kept = readProject(recall('project')); } catch { /* first visit, or nothing usable */ }
+app.open(kept ?? EXAMPLES[0].make());
+if (app.compiled.ok) app.loadAndRun();
+
+let last = performance.now();
+const frame = (now) => {
+  app.tick(now - last);
+  last = now;
+  requestAnimationFrame(frame);
+};
+requestAnimationFrame(frame);
+
+window.plcSimulator = app;
+return {  };
+})();
+
+</script>
+</body>
+</html>

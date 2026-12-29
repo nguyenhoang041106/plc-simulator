@@ -38,7 +38,7 @@ export function sizeOf(item) {
   }
   if (def.shape === 'compare') return { w: Math.max(textWidth(item.args.IN1, 84, 170), textWidth(item.args.IN2, 84, 170)), above: 46, below: 46 };
   const names = def.args.map((a) => item.args[a.name]);
-  return { w: Math.max(62, ...names.map((n) => textWidth(n, 62, 190))), above: def.args.length ? 44 : 24, below: def.args.some((a) => a.name === 'edge') ? 42 : 26 };
+  return { w: Math.max(62, ...names.map((n) => textWidth(n, 62, 190))), above: def.args.length ? 44 : 24, below: def.args.some((a) => a.name === 'edge') ? 42 : 34 };
 }
 
 // First pass: how big is a series or a group? Second pass: where does it go?

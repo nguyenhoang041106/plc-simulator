@@ -138,7 +138,7 @@ test('suggestions fit the type and the direction', () => {
   assert.ok(!names('', 'Bool', 'out').includes('Start'), 'inputs cannot be written');
   assert.deepEqual(names('', 'Real', 'in').slice(0, 2), ['Count', 'Level'], 'an Int fits where a Real is read');
   assert.deepEqual(names('', 'Int', 'out'), ['Count', 'Level']);
-  assert.deepEqual(names('mot', 'Bool', 'in'), ['Motor']);
+  assert.deepEqual(names('mot', 'Bool', 'in'), ['Motor', 'mot'], 'the last one would be a new tag');
   const fresh = edit.suggest(p, 'Valve', 'Bool', 'out');
   assert.deepEqual(fresh.at(-1), { text: 'Valve', define: true, address: '%Q0.1', type: 'Bool' });
   assert.ok(!edit.suggest(p, 'Motor', 'Bool', 'out').some((s) => s.define));
@@ -177,4 +177,24 @@ test('undo and redo', () => {
   assert.ok(!h.undo());
   h.change((q) => { q.name = 'Three'; });
   assert.ok(!h.redo(), 'a new change ends the redo line');
+});
+
+test('typed operands are put into their usual form', () => {
+  const p = newProject();
+  p.tags = [{ name: 'q1', type: 'Bool', address: '%Q0.1', comment: '' }];
+  assert.equal(edit.tidyOperand(p, ' i0.3 ', 'Bool'), '%I0.3');
+  assert.equal(edit.tidyOperand(p, 'mw10', 'Int'), '%MW10');
+  assert.equal(edit.tidyOperand(p, '5s', 'Time'), 'T#5s');
+  assert.equal(edit.tidyOperand(p, '1m30s', 'Time'), 'T#1m30s');
+  assert.equal(edit.tidyOperand(p, '500 ms', 'Time'), 'T#500ms');
+  assert.equal(edit.tidyOperand(p, '5s', 'Bool'), '5s');
+  assert.equal(edit.tidyOperand(p, 'Q1', 'Bool'), 'q1', 'the spelling of the tag table');
+  assert.equal(edit.tidyOperand(p, 'true', 'Bool'), 'TRUE');
+});
+
+test('the terminals a project uses', () => {
+  const p = newProject();
+  p.tags = [{ name: 'Start', type: 'Bool', address: '%I0.4', comment: '' }];
+  p.blocks[0].networks = [network([['NO', '%I0.0'], ['CMP', { IN1: '%IW64', IN2: '5' }], ['COIL', '%Q0.2']])];
+  assert.deepEqual([...edit.usedTerminals(p)].sort(), ['%I0.0', '%I0.4', '%IW64', '%Q0.2']);
 });

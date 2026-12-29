@@ -1,0 +1,226 @@
+// Runs the built page in jsdom. There is no layout there, so clicks go to
+// elements directly and time is advanced by calling tick().
+
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { before, test } from 'node:test';
+import { JSDOM, VirtualConsole } from 'jsdom';
+
+let html;
+before(() => {
+  execFileSync(process.execPath, ['tools/build.mjs'], { stdio: 'ignore' });
+  html = readFileSync('plc-simulator.html', 'utf8');
+});
+
+function page(stored) {
+  const errors = [];
+  const virtualConsole = new VirtualConsole();
+  virtualConsole.on('jsdomError', (e) => errors.push(e));
+  const { window } = new JSDOM(html, {
+    url: 'https://localhost/', runScripts: 'dangerously', virtualConsole,
+    beforeParse(w) {
+      w.requestAnimationFrame = () => 0;
+      w.confirm = () => true;
+      w.eval('window.structuredClone = (x) => JSON.parse(JSON.stringify(x))'); // jsdom has none
+      if (stored) w.localStorage.setItem('plc-simulator-project', stored);
+    },
+  });
+  const { document, plcSimulator: app } = window;
+  const $ = (q) => document.querySelector(q);
+  const click = (el) => { assert.ok(el, 'nothing to click'); el.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true })); };
+  const pointer = (el, type, more = {}) => el.dispatchEvent(Object.assign(new window.MouseEvent(type, { bubbles: true, button: 0, ...more }), { pointerId: 1 }));
+  const key = (el, name, more = {}) => el.dispatchEvent(new window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...more }));
+  const change = (el, value) => { el.value = value; el.dispatchEvent(new window.Event('change', { bubbles: true })); };
+  const type = (value) => {
+    const input = $('.typing input');
+    assert.ok(input, 'no operand is open');
+    input.value = value;
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    key(input, 'Enter');
+  };
+  const run = (ms) => { for (let t = 0; t < ms; t += 50) app.tick(50); };
+  const editorKey = (name, more) => key($('#editor'), name, more);
+  assert.deepEqual(errors, []);
+  return { window, document, app, $, click, pointer, key, editorKey, change, type, run, errors };
+}
+const example = (p, id) => p.change(p.$('#examples'), id);
+
+test('opens with a running example', () => {
+  const p = page();
+  assert.equal(p.$('#projectName').value, 'Motor with start and stop');
+  p.run(100);
+  assert.equal(p.$('#stateText').textContent, 'RUN');
+  assert.equal(p.app.cpu.output(0, 0), false);
+});
+
+test('a push button works the motor, and the drawing shows it', () => {
+  const p = page();
+  p.run(100);
+  p.pointer(p.$('[data-press="0.0"]'), 'pointerdown');
+  p.run(50);
+  p.pointer(p.window, 'pointerup');
+  p.run(50);
+  assert.equal(p.app.cpu.input(0, 0), false);
+  assert.equal(p.app.cpu.output(0, 0), true);
+  assert.ok(p.$('[data-led="%Q0.0"]').classList.contains('on'));
+  assert.equal(p.$('.network .element.coil .value').textContent, 'TRUE');
+  p.pointer(p.$('[data-press="0.1"]'), 'pointerdown');
+  p.run(50);
+  assert.equal(p.app.cpu.output(0, 0), false);
+});
+
+test('a press shorter than a scan is still seen', () => {
+  const p = page();
+  p.app.speed = 0.02;
+  p.run(1000);
+  p.pointer(p.$('[data-press="0.0"]'), 'pointerdown');
+  p.pointer(p.window, 'pointerup');
+  p.app.speed = 1;
+  p.run(100);
+  assert.equal(p.app.cpu.output(0, 0), true);
+  assert.equal(p.app.cpu.input(0, 0), false);
+});
+
+test('shift and click keeps a button pressed', () => {
+  const p = page();
+  p.pointer(p.$('[data-press="0.0"]'), 'pointerdown', { shiftKey: true });
+  p.pointer(p.window, 'pointerup');
+  p.run(100);
+  assert.equal(p.app.cpu.input(0, 0), true);
+  p.pointer(p.$('[data-press="0.0"]'), 'pointerdown');
+  p.pointer(p.window, 'pointerup');
+  p.run(100);
+  assert.equal(p.app.cpu.input(0, 0), false);
+});
+
+test('a program built from nothing with the keyboard', () => {
+  const p = page();
+  p.click(p.$('#new'));
+  p.click(p.$('.net-head'));
+  p.editorKey('c');
+  p.type('Go');
+  assert.equal(p.app.project.tags[0].address, '%I0.0');
+  p.editorKey('t');
+  p.type('2s');
+  p.editorKey('o');
+  p.type('Fan');
+  assert.equal(p.app.compiled.messages.length, 0);
+  assert.equal(p.app.project.tags[1].address, '%Q0.0');
+  p.click(p.$('#load'));
+  p.click(p.$('[data-toggle="0.0"]'));
+  p.run(1900);
+  assert.equal(p.app.cpu.output(0, 0), false);
+  p.run(200);
+  assert.equal(p.app.cpu.output(0, 0), true);
+  p.editorKey('Delete');
+  assert.equal(p.app.project.blocks[0].networks[0].rung.items.length, 2);
+});
+
+test('an edit is loaded only when asked', () => {
+  const p = page();
+  p.run(50);
+  assert.equal(p.$('#sync').textContent, 'The controller has this program');
+  const nc = [...p.document.querySelectorAll('.element.contact')][1];
+  p.pointer(nc, 'pointerdown');
+  p.pointer(nc, 'pointerup');
+  p.change(p.$('[data-set=type]'), 'NC');
+  assert.equal(p.$('#sync').textContent, 'Changes are not loaded');
+  p.run(50);
+  assert.equal(p.document.querySelectorAll('.wire.on').length, 0, 'no monitoring of a program that is not loaded');
+  p.click(p.$('#undo'));
+  assert.equal(p.$('#sync').textContent, 'The controller has this program');
+  p.run(50);
+  assert.ok(p.document.querySelectorAll('.wire.on').length > 0);
+});
+
+test('errors stop loading, lead to the place and can be fixed there', () => {
+  const p = page();
+  p.click(p.$('#new'));
+  p.app.editor.insert('COIL');
+  p.key(p.$('.typing input'), 'Escape');
+  p.click(p.$('#load'));
+  assert.equal(p.app.cpu.state, 'STOP');
+  assert.match(p.$('#toast').textContent, /one error/);
+  p.click(p.$('[data-go="0"]'));
+  const input = p.$('.typing input');
+  input.value = 'Lamp';
+  input.dispatchEvent(new p.window.Event('input', { bubbles: true }));
+  input.dispatchEvent(new p.window.Event('blur'));
+  assert.equal(p.app.project.tags.length, 0, 'leaving the box defines nothing');
+  assert.match(p.$('#panel').textContent, /Lamp/);
+  p.click(p.$('[data-define]'));
+  assert.equal(p.app.project.tags.map((t) => t.address).join(), '%Q0.0');
+  assert.equal(p.app.compiled.ok, true);
+});
+
+test('single steps show that outputs are written at the end', () => {
+  const p = page();
+  p.run(50);
+  p.click(p.$('[data-do=stepScan]'));
+  p.pointer(p.$('[data-press="0.0"]'), 'pointerdown', { shiftKey: true });
+  p.click(p.$('[data-do=stepNetwork]'));
+  assert.match(p.$('#where').textContent, /OB1, network 1 is done/);
+  assert.equal(p.app.cpu.areas.Q.read('Bool', 0, 0), true);
+  assert.equal(p.app.cpu.output(0, 0), false);
+  assert.ok(p.$('.network.ran'));
+  p.click(p.$('#tabs [data-tab=cycle]'));
+  assert.ok(p.$('[data-bit="QT0.0"]').classList.contains('differs'));
+  p.click(p.$('[data-do=stepScan]'));
+  assert.equal(p.app.cpu.output(0, 0), true);
+  p.run(500);
+  assert.ok(p.app.held, 'time stands still');
+  p.click(p.$('#holdButton'));
+  const { scanCount } = p.app.cpu;
+  p.run(100);
+  assert.ok(p.app.cpu.scanCount > scanCount);
+});
+
+test('every example opens, runs and shows every tab', () => {
+  const p = page();
+  for (const o of [...p.$('#examples').options].slice(1)) {
+    example(p, o.value);
+    p.run(300);
+    assert.equal(p.app.cpu.state, 'RUN', o.value);
+    for (const tab of ['element', 'messages', 'tags', 'cycle']) { p.click(p.$(`#tabs [data-tab=${tab}]`)); p.run(50); }
+    for (const b of p.app.project.blocks) p.app.openBlock(b.id);
+  }
+  assert.deepEqual(p.errors, []);
+});
+
+test('the tag table renames everywhere and marks what is wrong', () => {
+  const p = page();
+  p.click(p.$('#tabs [data-tab=tags]'));
+  p.change(p.$('[data-tag="0"] [data-tag-set=name]'), 'Go');
+  assert.equal(p.app.compiled.ok, true);
+  assert.match(p.$('#editor').textContent, /Go/);
+  p.change(p.$('[data-tag="0"] [data-tag-set=address]'), 'i0.99');
+  assert.ok(p.$('[data-tag="0"] [data-tag-set=address]').classList.contains('wrong'));
+  p.change(p.$('[data-tag="0"] [data-tag-set=address]'), 'i0.5');
+  assert.equal(p.app.project.tags[0].address, '%I0.5');
+});
+
+test('the project is kept between visits, and a broken one is not fatal', () => {
+  const p = page();
+  p.change(p.$('#projectName'), 'Mine');
+  const kept = p.window.localStorage.getItem('plc-simulator-project');
+  assert.equal(page(kept).$('#projectName').value, 'Mine');
+  assert.equal(page('{"nonsense":').$('#projectName').value, 'Motor with start and stop');
+});
+
+test('names from a file cannot add markup to the page', () => {
+  const p = page();
+  const bad = JSON.parse(p.window.localStorage.getItem('plc-simulator-project'));
+  const evil = '<img src=x class="evil">';
+  bad.name = evil;
+  bad.about = evil;
+  bad.tags[0].name = evil;
+  bad.tags[0].comment = evil;
+  bad.blocks[0].name = evil;
+  bad.blocks[0].networks[0].title = evil;
+  bad.blocks[0].networks[0].comment = evil;
+  for (const n of bad.blocks[0].networks) n.rung.items.forEach((i) => { if (i.args?.operand) i.args.operand = evil; });
+  const q = page(JSON.stringify(bad));
+  for (const tab of ['element', 'messages', 'tags', 'cycle']) q.click(q.$(`#tabs [data-tab=${tab}]`));
+  assert.equal(q.$('.evil'), null);
+});
