@@ -1,0 +1,15 @@
+{
+  "name": "plc-simulator",
+  "version": "0.1.0",
+  "description": "An offline ladder logic editor and PLC simulator modelled on Siemens S7-1200 practice",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-reporter=dot tests/*.test.js",
+    "build": "node tools/build.mjs"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "jsdom": "^31.3.0"
+  }
+}
