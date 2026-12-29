@@ -73,6 +73,7 @@ class App {
   // because the click would then hit nothing.
   draw(part) {
     if (this.busy === part) { this.dirty.add(part); return; }
+    this.dirty.delete(part);
     if (part === 'editor') this.editor.render();
     if (part === 'dock') this.dock.render();
     if (part === 'controller') this.panel.render();
@@ -97,10 +98,12 @@ class App {
     this.blockId = project.blocks[0].id;
     this.cursor = null;
     this.aboutOpen = true;
+    $('toast').classList.remove('show');
     this.panel.rest();
     this.refresh();
     $('editor').scrollTop = 0;
     if (start) this.loadAndRun();
+    this.focusEditor();
   }
 
   // ---- controller
@@ -386,6 +389,8 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('pointerdown', (e) => {
   app.busy = Object.keys(app.areas).find((k) => app.areas[k].contains(e.target)) ?? null;
 }, true);
+// By the time of the click the target is known, so drawing is safe again.
+document.addEventListener('click', () => { app.busy = null; }, true);
 for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => setTimeout(() => app.flush(), 0));
 
 // ---- start

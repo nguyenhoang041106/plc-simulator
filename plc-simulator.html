@@ -38,7 +38,7 @@ h2 { font-size: 12px; margin: 0; padding: 8px 10px 4px; color: var(--soft); font
 .top { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 7px 12px; background: var(--panel); border-bottom: 1px solid var(--edge); }
 .brand { display: flex; align-items: center; gap: 8px; }
 .brand path { stroke: var(--accent); stroke-width: 2.4; fill: none; }
-.brand input { font-weight: 600; font-size: 15px; border-color: transparent; background: none; width: 250px; }
+.brand input { font-weight: 600; font-size: 15px; border-color: transparent; background: none; width: 300px; }
 .brand input:hover, .brand input:focus { border-color: var(--edge); background: var(--paper); }
 .group { display: flex; gap: 5px; align-items: center; }
 .push { margin-left: auto; }
@@ -47,7 +47,7 @@ h2 { font-size: 12px; margin: 0; padding: 8px 10px 4px; color: var(--soft); font
 #examples { max-width: 190px; }
 
 .views { display: none; }
-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 218px minmax(0, 1fr) 316px; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: 218px minmax(0, 1fr) 340px; }
 .left { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--edge); }
 .left .grow { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--edge); }
 #palette { overflow: auto; padding: 0 6px 12px; flex: 1; }
@@ -102,8 +102,8 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: 218px minma
 .rung .wire.on { stroke: var(--power); stroke-width: 3.6; }
 .rung .element.on > .ink { stroke: var(--power); stroke-width: 2.6; }
 .rung .body { fill: transparent; }
-.rung .box { fill: var(--panel); stroke: var(--ink); stroke-width: 1.4; }
-.rung .element.on > .box { stroke: var(--power); stroke-width: 2.4; }
+.rung .case { fill: var(--panel); stroke: var(--ink); stroke-width: 1.4; }
+.rung .element.on > .case { stroke: var(--power); stroke-width: 2.4; }
 .rung .glyph { font: 700 13px var(--mono); }
 .rung .kind, .rung .pin { font: 11px var(--mono); fill: var(--soft); }
 .rung .address { font: 11px var(--mono); fill: var(--soft); }
@@ -209,7 +209,7 @@ td.num, .mono { font-family: var(--mono); }
 .io .name code, .io.out > code { font: 12px var(--mono); color: var(--case-soft); margin-right: 5px; }
 .io .press { width: 62px; padding: 4px 2px; touch-action: none; user-select: none; }
 .io .press.down { background: var(--case-ink); color: var(--case); transform: translateY(1px); }
-.io .wiring { width: 78px; padding: 4px 2px; font-size: 12px; color: var(--case-soft); }
+.io .wiring { width: 92px; padding: 4px 2px; font-size: 12px; color: var(--case-soft); }
 .io .wiring option { background: var(--case-2); }
 .analog { margin: 6px 0 10px; }
 .analog div { display: flex; justify-content: space-between; font-size: 13px; }
@@ -264,7 +264,7 @@ td.num, .mono { font-family: var(--mono); }
   <div class="group push">
     <span id="sync" class="sync"></span>
     <button id="load" class="primary">Load and run</button>
-    <button id="theme" title="Light or dark" aria-label="Light or dark">◐</button>
+    <button id="theme" title="Light or dark" >Theme</button>
   </div>
 </header>
 <nav class="views" aria-label="Views">
@@ -2035,7 +2035,7 @@ function sizeOf(item) {
   const def = INSTRUCTIONS[item.type];
   if (def.shape === 'box') {
     const { left, right } = boxPins(item);
-    const room = (pins) => (pins.length ? Math.max(...pins.map((p) => textWidth(item.args[p.name], 58, 150))) : 0);
+    const room = (pins) => (pins.length ? Math.max(...pins.map((p) => textWidth(item.args[p.name], 58, 150) + 8)) : 0);
     const body = Math.max(92, textWidth(def.label, 60, 120), item.type === 'CALL' ? 116 : 0);
     const top = def.instance || def.args.some((a) => a.above);
     const [l, r] = [room(left), room(right)];
@@ -2049,7 +2049,7 @@ function sizeOf(item) {
   }
   if (def.shape === 'compare') return { w: Math.max(textWidth(item.args.IN1, 84, 170), textWidth(item.args.IN2, 84, 170)), above: 46, below: 46 };
   const names = def.args.map((a) => item.args[a.name]);
-  return { w: Math.max(62, ...names.map((n) => textWidth(n, 62, 190))), above: def.args.length ? 44 : 24, below: def.args.some((a) => a.name === 'edge') ? 42 : 34 };
+  return { w: Math.max(62, ...names.map((n) => textWidth(n, 62, 190))), above: def.args.length ? 44 : 24, below: def.args.some((a) => a.name === 'edge') ? 48 : 34 };
 }
 
 // First pass: how big is a series or a group? Second pass: where does it go?
@@ -2236,7 +2236,7 @@ function symbol(item, size) {
     ...right.map((a, i) => `<text class="pin" x="${x1 - 6}" y="${ROW * (i + 1) + 4}" text-anchor="end">${a.name}</text>${line(x1, ROW * (i + 1), x1 + 6, ROW * (i + 1), 'ink')}`),
   ];
   return `${line(0, 0, x0, 0, 'wire', before)}${line(x1, 0, size.w, 0, 'wire', after)}
-    <rect class="box" x="${x0}" y="-41" width="${size.body}" height="${53 + ROW * rows}" rx="4"/>
+    <rect class="case" x="${x0}" y="-41" width="${size.body}" height="${53 + ROW * rows}" rx="4"/>
     <text class="glyph" x="${middle}" y="-26" text-anchor="middle">${def.label}</text>
     ${item.dataType ? `<text class="kind" x="${middle}" y="-13" text-anchor="middle">${item.dataType}</text>` : ''}
     ${def.instance === 'timer' ? `<rect class="gauge" x="${x0 + 8}" y="-19" width="${size.body - 16}" height="4" rx="2"/><rect class="gauge-fill" x="${x0 + 8}" y="-19" width="0" height="4" rx="2" data-gauge="${size.body - 16}"/>` : ''}
@@ -2547,6 +2547,8 @@ class Dock {
 
   render() {
     this.renderTabs();
+    // Buttons refer to the messages as shown, which may be older than the project.
+    this.shown = this.app.compiled.messages;
     this.panel.innerHTML = this[this.tab]();
     if (this.tab === 'tags') { this.markTags(); this.findLive(); }
     if (this.tab === 'cycle') this.paintCycle();
@@ -2587,7 +2589,7 @@ class Dock {
   // ---- messages
 
   message(m) {
-    const index = this.app.compiled.messages.indexOf(m);
+    const index = this.shown.indexOf(m);
     const fix = m.undefinedTag ? `<button data-define="${index}">Define ${esc(m.undefinedTag)}</button>` : '';
     return `<div class="message"><button data-go="${index}"><span class="level ${m.level}">${m.level === 'error' ? 'Error' : 'Warning'}</span><span class="where">${esc(m.where ?? '')}</span><span>${esc(m.text)}</span></button>${fix}</div>`;
   }
@@ -2688,7 +2690,7 @@ class Dock {
     const { app } = this;
     const button = e.target.closest('button');
     if (!button) return;
-    const { messages } = app.compiled;
+    const messages = this.shown;
     if (button.dataset.go) app.goTo(messages[Number(button.dataset.go)]);
     if (button.dataset.define) {
       const m = messages[Number(button.dataset.define)];
@@ -3220,6 +3222,7 @@ class Editor {
     const next = app.change((p) => {
       const { networks } = app.blockIn(p);
       const i = networks.findIndex((n) => n.id === id);
+      if (i < 0) return null;
       if (act === 'delete') {
         networks.splice(i, 1);
         if (!networks.length) networks.push(newNetwork());
@@ -3235,7 +3238,7 @@ class Editor {
       networks.splice(act === 'up' ? i - 1 : i + 1, 0, n);
       return n;
     });
-    this.select({ network: next.id, series: next.rung.id, from: 0, to: 0 }, true);
+    if (next) this.select({ network: next.id, series: next.rung.id, from: 0, to: 0 }, true);
     app.focusEditor();
   }
 
@@ -3418,6 +3421,7 @@ class App {
   // because the click would then hit nothing.
   draw(part) {
     if (this.busy === part) { this.dirty.add(part); return; }
+    this.dirty.delete(part);
     if (part === 'editor') this.editor.render();
     if (part === 'dock') this.dock.render();
     if (part === 'controller') this.panel.render();
@@ -3442,10 +3446,12 @@ class App {
     this.blockId = project.blocks[0].id;
     this.cursor = null;
     this.aboutOpen = true;
+    $('toast').classList.remove('show');
     this.panel.rest();
     this.refresh();
     $('editor').scrollTop = 0;
     if (start) this.loadAndRun();
+    this.focusEditor();
   }
 
   // ---- controller
@@ -3731,6 +3737,8 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('pointerdown', (e) => {
   app.busy = Object.keys(app.areas).find((k) => app.areas[k].contains(e.target)) ?? null;
 }, true);
+// By the time of the click the target is known, so drawing is safe again.
+document.addEventListener('click', () => { app.busy = null; }, true);
 for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => setTimeout(() => app.flush(), 0));
 
 // ---- start

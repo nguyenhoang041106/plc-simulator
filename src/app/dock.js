@@ -46,6 +46,8 @@ export class Dock {
 
   render() {
     this.renderTabs();
+    // Buttons refer to the messages as shown, which may be older than the project.
+    this.shown = this.app.compiled.messages;
     this.panel.innerHTML = this[this.tab]();
     if (this.tab === 'tags') { this.markTags(); this.findLive(); }
     if (this.tab === 'cycle') this.paintCycle();
@@ -86,7 +88,7 @@ export class Dock {
   // ---- messages
 
   message(m) {
-    const index = this.app.compiled.messages.indexOf(m);
+    const index = this.shown.indexOf(m);
     const fix = m.undefinedTag ? `<button data-define="${index}">Define ${esc(m.undefinedTag)}</button>` : '';
     return `<div class="message"><button data-go="${index}"><span class="level ${m.level}">${m.level === 'error' ? 'Error' : 'Warning'}</span><span class="where">${esc(m.where ?? '')}</span><span>${esc(m.text)}</span></button>${fix}</div>`;
   }
@@ -187,7 +189,7 @@ export class Dock {
     const { app } = this;
     const button = e.target.closest('button');
     if (!button) return;
-    const { messages } = app.compiled;
+    const messages = this.shown;
     if (button.dataset.go) app.goTo(messages[Number(button.dataset.go)]);
     if (button.dataset.define) {
       const m = messages[Number(button.dataset.define)];

@@ -24,7 +24,7 @@ export function sizeOf(item) {
   const def = INSTRUCTIONS[item.type];
   if (def.shape === 'box') {
     const { left, right } = boxPins(item);
-    const room = (pins) => (pins.length ? Math.max(...pins.map((p) => textWidth(item.args[p.name], 58, 150))) : 0);
+    const room = (pins) => (pins.length ? Math.max(...pins.map((p) => textWidth(item.args[p.name], 58, 150) + 8)) : 0);
     const body = Math.max(92, textWidth(def.label, 60, 120), item.type === 'CALL' ? 116 : 0);
     const top = def.instance || def.args.some((a) => a.above);
     const [l, r] = [room(left), room(right)];
@@ -38,7 +38,7 @@ export function sizeOf(item) {
   }
   if (def.shape === 'compare') return { w: Math.max(textWidth(item.args.IN1, 84, 170), textWidth(item.args.IN2, 84, 170)), above: 46, below: 46 };
   const names = def.args.map((a) => item.args[a.name]);
-  return { w: Math.max(62, ...names.map((n) => textWidth(n, 62, 190))), above: def.args.length ? 44 : 24, below: def.args.some((a) => a.name === 'edge') ? 42 : 34 };
+  return { w: Math.max(62, ...names.map((n) => textWidth(n, 62, 190))), above: def.args.length ? 44 : 24, below: def.args.some((a) => a.name === 'edge') ? 48 : 34 };
 }
 
 // First pass: how big is a series or a group? Second pass: where does it go?

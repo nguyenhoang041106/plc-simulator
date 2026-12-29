@@ -74,7 +74,7 @@ function symbol(item, size) {
     ...right.map((a, i) => `<text class="pin" x="${x1 - 6}" y="${ROW * (i + 1) + 4}" text-anchor="end">${a.name}</text>${line(x1, ROW * (i + 1), x1 + 6, ROW * (i + 1), 'ink')}`),
   ];
   return `${line(0, 0, x0, 0, 'wire', before)}${line(x1, 0, size.w, 0, 'wire', after)}
-    <rect class="box" x="${x0}" y="-41" width="${size.body}" height="${53 + ROW * rows}" rx="4"/>
+    <rect class="case" x="${x0}" y="-41" width="${size.body}" height="${53 + ROW * rows}" rx="4"/>
     <text class="glyph" x="${middle}" y="-26" text-anchor="middle">${def.label}</text>
     ${item.dataType ? `<text class="kind" x="${middle}" y="-13" text-anchor="middle">${item.dataType}</text>` : ''}
     ${def.instance === 'timer' ? `<rect class="gauge" x="${x0 + 8}" y="-19" width="${size.body - 16}" height="4" rx="2"/><rect class="gauge-fill" x="${x0 + 8}" y="-19" width="0" height="4" rx="2" data-gauge="${size.body - 16}"/>` : ''}

@@ -306,6 +306,7 @@ export class Editor {
     const next = app.change((p) => {
       const { networks } = app.blockIn(p);
       const i = networks.findIndex((n) => n.id === id);
+      if (i < 0) return null;
       if (act === 'delete') {
         networks.splice(i, 1);
         if (!networks.length) networks.push(newNetwork());
@@ -321,7 +322,7 @@ export class Editor {
       networks.splice(act === 'up' ? i - 1 : i + 1, 0, n);
       return n;
     });
-    this.select({ network: next.id, series: next.rung.id, from: 0, to: 0 }, true);
+    if (next) this.select({ network: next.id, series: next.rung.id, from: 0, to: 0 }, true);
     app.focusEditor();
   }
 

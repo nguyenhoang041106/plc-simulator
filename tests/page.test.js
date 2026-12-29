@@ -97,7 +97,7 @@ test('shift and click keeps a button pressed', () => {
 test('a program built from nothing with the keyboard', () => {
   const p = page();
   p.click(p.$('#new'));
-  p.click(p.$('.net-head'));
+  assert.equal(p.document.activeElement, p.$('#editor'));
   p.editorKey('c');
   p.type('Go');
   assert.equal(p.app.project.tags[0].address, '%I0.0');
@@ -223,4 +223,17 @@ test('names from a file cannot add markup to the page', () => {
   const q = page(JSON.stringify(bad));
   for (const tab of ['element', 'messages', 'tags', 'cycle']) q.click(q.$(`#tabs [data-tab=${tab}]`));
   assert.equal(q.$('.evil'), null);
+});
+
+test('a click that also ends typing still finds its button', () => {
+  const p = page();
+  const title = p.$('[data-net-title]');
+  const comment = [...p.document.querySelectorAll('[data-net=note]')][0];
+  title.focus();
+  p.app.editor.insert('NO');
+  assert.ok(p.$('.typing'));
+  p.pointer(p.$('[data-net=note]') ?? comment, 'pointerdown');
+  p.pointer(p.window, 'pointerup');
+  p.click(p.$('[data-net=note]'));
+  assert.equal(p.document.activeElement?.tagName, 'TEXTAREA');
 });

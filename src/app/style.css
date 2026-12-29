@@ -31,7 +31,7 @@ h2 { font-size: 12px; margin: 0; padding: 8px 10px 4px; color: var(--soft); font
 .top { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 7px 12px; background: var(--panel); border-bottom: 1px solid var(--edge); }
 .brand { display: flex; align-items: center; gap: 8px; }
 .brand path { stroke: var(--accent); stroke-width: 2.4; fill: none; }
-.brand input { font-weight: 600; font-size: 15px; border-color: transparent; background: none; width: 250px; }
+.brand input { font-weight: 600; font-size: 15px; border-color: transparent; background: none; width: 300px; }
 .brand input:hover, .brand input:focus { border-color: var(--edge); background: var(--paper); }
 .group { display: flex; gap: 5px; align-items: center; }
 .push { margin-left: auto; }
@@ -40,7 +40,7 @@ h2 { font-size: 12px; margin: 0; padding: 8px 10px 4px; color: var(--soft); font
 #examples { max-width: 190px; }
 
 .views { display: none; }
-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 218px minmax(0, 1fr) 316px; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: 218px minmax(0, 1fr) 340px; }
 .left { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--edge); }
 .left .grow { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--edge); }
 #palette { overflow: auto; padding: 0 6px 12px; flex: 1; }
@@ -95,8 +95,8 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: 218px minma
 .rung .wire.on { stroke: var(--power); stroke-width: 3.6; }
 .rung .element.on > .ink { stroke: var(--power); stroke-width: 2.6; }
 .rung .body { fill: transparent; }
-.rung .box { fill: var(--panel); stroke: var(--ink); stroke-width: 1.4; }
-.rung .element.on > .box { stroke: var(--power); stroke-width: 2.4; }
+.rung .case { fill: var(--panel); stroke: var(--ink); stroke-width: 1.4; }
+.rung .element.on > .case { stroke: var(--power); stroke-width: 2.4; }
 .rung .glyph { font: 700 13px var(--mono); }
 .rung .kind, .rung .pin { font: 11px var(--mono); fill: var(--soft); }
 .rung .address { font: 11px var(--mono); fill: var(--soft); }
@@ -202,7 +202,7 @@ td.num, .mono { font-family: var(--mono); }
 .io .name code, .io.out > code { font: 12px var(--mono); color: var(--case-soft); margin-right: 5px; }
 .io .press { width: 62px; padding: 4px 2px; touch-action: none; user-select: none; }
 .io .press.down { background: var(--case-ink); color: var(--case); transform: translateY(1px); }
-.io .wiring { width: 78px; padding: 4px 2px; font-size: 12px; color: var(--case-soft); }
+.io .wiring { width: 92px; padding: 4px 2px; font-size: 12px; color: var(--case-soft); }
 .io .wiring option { background: var(--case-2); }
 .analog { margin: 6px 0 10px; }
 .analog div { display: flex; justify-content: space-between; font-size: 13px; }
