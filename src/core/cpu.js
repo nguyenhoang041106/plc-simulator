@@ -6,11 +6,12 @@
 
 import { EXECUTE } from './execute.js';
 import { Memory } from './memory.js';
-import { AREAS, resolveOperand } from './operand.js';
+import { AREAS, addressText, parseAddress, resolveOperand } from './operand.js';
 import { newCounter, newTimer, updateTimer } from './timers.js';
 import { convert } from './types.js';
 
 export const ANALOG_MAX = 27648;
+const TERMINAL = /^%(I0\.\d|I1\.[0-5]|Q0\.\d|Q1\.[01]|IW6[46]|QW80)$/;
 const CLOCK_PERIODS = [100, 200, 400, 500, 800, 1000, 1600, 2000];
 
 export class Cpu {
@@ -22,6 +23,7 @@ export class Cpu {
     this.areas = { I: new Memory(AREAS.I.size), Q: new Memory(AREAS.Q.size), M: new Memory(AREAS.M.size) };
     this.terminals = { I: new Memory(AREAS.I.size), Q: new Memory(AREAS.Q.size) };
     this.instances = {};
+    this.forces = new Map();
     this.flow = new Map();
     this.position = null;
     this.work = null;
@@ -107,10 +109,12 @@ export class Cpu {
 
   * cycle() {
     this.areas.I.copyFrom(this.terminals.I);
+    this.applyForces('I', this.areas.I);
     this.systemBytes();
     this.flow = new Map();
     yield* this.runBlock(this.program.blocks.OB1);
     this.terminals.Q.copyFrom(this.areas.Q);
+    this.applyForces('Q', this.terminals.Q);
     this.time += this.program.cycleMs;
     this.scanCount++;
   }
@@ -144,6 +148,24 @@ export class Cpu {
       this.flow.set(node.id, { in: before, out: power });
     }
     return power;
+  }
+
+  // Forcing replaces what is read from an input terminal and what is written
+  // to an output terminal. The program keeps working with its own results.
+  force(text, value) {
+    const tag = this.program?.tags?.find((t) => t.name.toLowerCase() === text.trim().toLowerCase());
+    const at = parseAddress(tag?.address ?? text);
+    const address = at && addressText(at);
+    if (!at || !TERMINAL.test(address)) return { error: `Only the terminals of the controller can be forced: %I0.0 to %I1.5, %Q0.0 to %Q1.1, %IW64, %IW66 and %QW80. ${text} is none of them.` };
+    this.forces.set(address, { ...at, type: at.size === 'X' ? 'Bool' : 'Int', value });
+    return { address };
+  }
+
+  unforce(address) { this.forces.delete(address); }
+  unforceAll() { this.forces.clear(); }
+
+  applyForces(area, memory) {
+    for (const f of this.forces.values()) if (f.area === area) memory.write(f.type, f.byte, f.bit, f.value);
   }
 
   // Access for the instructions.

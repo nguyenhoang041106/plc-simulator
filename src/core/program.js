@@ -5,6 +5,7 @@
 //   fork:     { branches: [series, ...] }  output branches, always the last item
 
 import { INSTRUCTIONS, isInstruction } from './instructions.js';
+import { isMachine } from './machines.js';
 import { TYPES } from './types.js';
 
 export const FORMAT = 1;
@@ -18,8 +19,10 @@ function newBlock(kind, number, name) {
   return { id: uid(), kind, number, name, networks: [newNetwork()] };
 }
 
+export const newTrace = () => ({ signals: [], trigger: '', edge: 'rising', seconds: 10 });
+
 export function newProject(name = 'New project') {
-  return { format: FORMAT, name, about: '', cycleMs: 10, retainBytes: 0, clock: true, tags: [], io: {}, blocks: [newBlock('OB', 1, 'Main')] };
+  return { format: FORMAT, name, about: '', cycleMs: 10, retainBytes: 0, clock: true, tags: [], io: {}, machine: '', exercise: '', watch: [], trace: newTrace(), blocks: [newBlock('OB', 1, 'Main')] };
 }
 
 export function newFc(project) {
@@ -218,6 +221,16 @@ const text = (value, max = 200) => (value === undefined || value === null ? '' :
 const list = (value) => (Array.isArray(value) ? value.filter((v) => v && typeof v === 'object') : []);
 const whole = (value, min, max, other) => (Number.isInteger(value) && value >= min && value <= max ? value : other);
 
+function readTrace(raw) {
+  const t = raw && typeof raw === 'object' ? raw : {};
+  return {
+    signals: (Array.isArray(t.signals) ? t.signals : []).filter((s) => typeof s === 'string').slice(0, 16).map((s) => text(s)),
+    trigger: text(t.trigger),
+    edge: t.edge === 'falling' ? 'falling' : 'rising',
+    seconds: whole(t.seconds, 1, 60, 10),
+  };
+}
+
 export function readProject(json) {
   let raw;
   try { raw = JSON.parse(json); } catch { throw new Error('This file is not a project of this program.'); }
@@ -274,6 +287,10 @@ export function readProject(json) {
     clock: raw.clock !== false,
     tags: list(raw.tags).map((t) => ({ name: text(t.name, 60), type: Object.hasOwn(TYPES, t.type) ? t.type : 'Bool', address: text(t.address, 20), comment: text(t.comment) })),
     io,
+    machine: isMachine(raw.machine) ? raw.machine : '',
+    exercise: text(raw.exercise, 40),
+    watch: list(raw.watch).slice(0, 100).map((w) => ({ operand: text(w.operand), show: text(w.show, 10), value: text(w.value, 40) })),
+    trace: readTrace(raw.trace),
     blocks,
   };
 }

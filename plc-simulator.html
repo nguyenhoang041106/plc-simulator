@@ -630,8 +630,309 @@ function nextFreeAddress(area, type, tags) {
 return { AREAS, SIZE_BYTES, MEMBERS, parseAddress, addressText, defaultType, fitsSize, resolveOperand, checkTagName, nextFreeAddress };
 })();
 
-// src/core/program.js
+// src/core/machines.js
 const module4 = (() => {
+// Machines for the program to control. A machine sees only the output
+// terminals and answers through its sensors on the input terminals. It breaks
+// if it is driven the wrong way, and says why.
+//
+// io lists the wiring. An entry with "wire" is operated by a person, one with
+// "sense" is a sensor (a Bool, or 0 to 1 for an analog input), and one with
+// "drive" is an output that step() reads as q[drive].
+
+const { checkTagName, parseAddress } = module3;
+
+const ANALOG_FULL = 27648;
+const STEP = 0.01;
+const BUTTON = { mode: 'button', nc: false };
+const BREAK = { mode: 'button', nc: true };
+const SWITCH = { mode: 'switch', nc: false };
+const toward = (now, target, by) => (now < target ? Math.min(target, now + by) : Math.max(target, now - by));
+
+const input = (address, name, comment, more) => ({ address, name, comment, type: 'Bool', ...more });
+const output = (address, name, drive, comment) => ({ address, name, comment, type: 'Bool', drive });
+
+const DOOR = {
+  id: 'door',
+  title: 'Garage door',
+  text: 'A motor with two directions, two limit switches and a light beam.',
+  facts: ['The door needs 6 seconds for the whole way.', 'Never switch on both directions together: that is a short circuit.', 'Switch the motor off at the end of the way, otherwise it burns out.', 'The beam is interrupted while a car stands in the doorway.'],
+  io: [
+    input('%I0.0', 'Open button', 'Push button, make contact', { wire: BUTTON }),
+    input('%I0.1', 'Close button', 'Push button, make contact', { wire: BUTTON }),
+    input('%I0.2', 'Stop button', 'Push button, break contact: 1 at rest', { wire: BREAK }),
+    input('%I0.3', 'Door is open', 'Limit switch, 1 when the door is fully open', { sense: (s) => s.y >= 0.999 }),
+    input('%I0.4', 'Door is closed', 'Limit switch, 1 when the door is fully closed', { sense: (s) => s.y <= 0.001 }),
+    input('%I0.5', 'Beam free', 'Light barrier, 1 while nothing is in the way', { sense: (s) => !s.car }),
+    output('%Q0.0', 'Motor up', 'up', 'Contactor for opening'),
+    output('%Q0.1', 'Motor down', 'down', 'Contactor for closing'),
+    output('%Q0.2', 'Warning light', 'light', 'Lamp above the door'),
+  ],
+  controls: [{ id: 'car', kind: 'toggle', text: 'Car in the doorway', set: (s, on) => {
+    if (on && s.y < 0.6) return 'The door is not open far enough for a car.';
+    s.car = on;
+    return '';
+  } }],
+  faults: [
+    { id: 'open', text: 'Limit switch for open stays at 0', sensor: 'Door is open', value: false },
+    { id: 'beam', text: 'Wire of the light barrier is broken', sensor: 'Beam free', value: false },
+    { id: 'jam', text: 'The door is jammed' },
+  ],
+  start: () => ({ y: 0, car: false, push: 0 }),
+  step(s, q, dt, m) {
+    if (q.up && q.down) { m.damage('Both contactors were on together. The short circuit blew the fuse.'); return; }
+    const way = q.up ? 1 : q.down ? 0 : s.y;
+    const before = s.y;
+    if (!m.has('jam')) s.y = toward(s.y, way, dt / 6);
+    if (q.down && s.car && s.y < 0.45) { m.damage('The door hit the car.'); return; }
+    s.push = (q.up || q.down) && s.y === before ? s.push + dt : 0;
+    if (s.push > 1) m.damage(m.has('jam') ? 'The motor pushed against the jammed door and burned out.' : `The motor kept pushing against the ${q.up ? 'open' : 'closed'} door and burned out.`);
+  },
+};
+
+const MIXER = {
+  id: 'mixer',
+  title: 'Mixing tank',
+  text: 'Two liquids are filled in, stirred, heated and drained.',
+  facts: ['Each valve fills the tank in 10 seconds, both together in 5.', 'The heater must be covered, so heat only while Level low is 1.', 'Above 95 degrees the tank boils over.', 'Stirring takes about 5 seconds.', 'The temperature sensor gives 0 to 27648 for 0 to 100 degrees.'],
+  io: [
+    input('%I0.0', 'Start button', 'Push button, make contact', { wire: BUTTON }),
+    input('%I0.1', 'Stop button', 'Push button, break contact: 1 at rest', { wire: BREAK }),
+    input('%I0.2', 'Level low', 'Probe at 5 percent, 1 when covered', { sense: (s) => s.a + s.b >= 5 }),
+    input('%I0.3', 'Level middle', 'Probe at 50 percent, 1 when covered', { sense: (s) => s.a + s.b >= 50 }),
+    input('%I0.4', 'Level high', 'Probe at 90 percent, 1 when covered', { sense: (s) => s.a + s.b >= 90 }),
+    input('%IW64', 'Temperature', '0 to 27648 for 0 to 100 degrees', { type: 'Int', sense: (s) => s.temperature / 100 }),
+    output('%Q0.0', 'Valve A', 'valveA', 'Lets in liquid A'),
+    output('%Q0.1', 'Valve B', 'valveB', 'Lets in liquid B'),
+    output('%Q0.2', 'Stirrer', 'stirrer', 'Motor of the stirrer'),
+    output('%Q0.3', 'Heater', 'heater', 'Heating element at the bottom'),
+    output('%Q0.4', 'Drain valve', 'drain', 'Empties the tank'),
+    output('%Q0.5', 'Ready lamp', 'lamp', 'Free for a message'),
+  ],
+  controls: [],
+  faults: [
+    { id: 'valveA', text: 'Valve A does not open' },
+    { id: 'high', text: 'Upper level probe stays at 0', sensor: 'Level high', value: false },
+    { id: 'sensor', text: 'Wire of the temperature sensor is broken', sensor: 'Temperature', value: 0 },
+  ],
+  start: () => ({ a: 0, b: 0, temperature: 20, mixed: 0, dry: 0, batch: null, batches: [] }),
+  step(s, q, dt, m) {
+    const before = s.a + s.b;
+    const inA = q.valveA && !m.has('valveA') ? 10 * dt : 0;
+    const inB = q.valveB ? 10 * dt : 0;
+    s.a += inA;
+    s.b += inB;
+    const level = s.a + s.b;
+    if (inA + inB > 0) {
+      s.temperature = (s.temperature * before + 20 * (inA + inB)) / level;
+      s.mixed *= before / level;
+    }
+    if (level > 100) { m.damage('The tank ran over.'); return; }
+    if (level > 0) {
+      s.temperature -= (s.temperature - 20) * 0.004 * dt;
+      if (q.stirrer) s.mixed = Math.min(1, s.mixed + dt / 5);
+    } else { s.temperature = 20; s.mixed = 0; }
+    s.dry = q.heater && level < 5 ? s.dry + dt : 0;
+    if (s.dry > 1) { m.damage('The heater was on without liquid and burned out.'); return; }
+    if (q.heater && level >= 5) s.temperature += (400 / Math.max(level, 20)) * dt;
+    if (s.temperature > 95) { m.damage('The liquid boiled over.'); return; }
+    if (q.drain && level > 0) {
+      s.batch ??= { volume: level, a: s.a / level, temperature: s.temperature, mixed: s.mixed };
+      const left = Math.max(0, level - 14 * dt) / level;
+      s.a *= left;
+      s.b *= left;
+      if (left === 0) { s.batches.push(s.batch); s.batch = null; }
+    } else if (inA + inB > 0) s.batch = null;
+  },
+};
+
+const PICKER = {
+  id: 'picker',
+  title: 'Pick and place',
+  text: 'An arm with a suction cup carries parts from a chute to a belt.',
+  facts: ['The arm swings to the belt while its output is on, and back by itself.', 'It sinks while Lower arm is on, and rises by itself.', 'Swing only with the arm up.', 'Vacuum needs a moment. Part gripped tells when the part holds.', 'Put a part down only while Belt free is 1.'],
+  io: [
+    input('%I0.0', 'Start button', 'Push button, make contact', { wire: BUTTON }),
+    input('%I0.1', 'Stop button', 'Push button, break contact: 1 at rest', { wire: BREAK }),
+    input('%I0.2', 'Arm at chute', 'Limit switch', { sense: (s) => s.x <= 0.001 }),
+    input('%I0.3', 'Arm at belt', 'Limit switch', { sense: (s) => s.x >= 0.999 }),
+    input('%I0.4', 'Arm is up', 'Limit switch', { sense: (s) => s.z <= 0.001 }),
+    input('%I0.5', 'Arm is down', 'Limit switch', { sense: (s) => s.z >= 0.999 }),
+    input('%I0.6', 'Part waiting', 'Sensor at the end of the chute', { sense: (s) => s.waiting }),
+    input('%I0.7', 'Part gripped', 'Vacuum switch, 1 while a part holds', { sense: (s) => s.held }),
+    input('%I1.0', 'Belt free', 'Sensor at the start of the belt, 1 while no part lies there', { sense: (s) => s.belt === 0 }),
+    output('%Q0.0', 'Swing to belt', 'swing', 'Valve with spring return'),
+    output('%Q0.1', 'Lower arm', 'lower', 'Valve with spring return'),
+    output('%Q0.2', 'Vacuum', 'vacuum', 'Vacuum valve'),
+    output('%Q0.3', 'Running lamp', 'lamp', 'Free for a message'),
+  ],
+  controls: [
+    { id: 'feed', kind: 'toggle', text: 'Feed parts by itself', on: true, set: (s, on) => { s.feed = on; return ''; } },
+    { id: 'part', kind: 'button', text: 'Put in a part', set: (s) => {
+      if (s.waiting) return 'There is already a part in the chute.';
+      s.waiting = true;
+      return '';
+    } },
+  ],
+  faults: [
+    { id: 'leak', text: 'The suction cup leaks and grips nothing' },
+    { id: 'down', text: 'Limit switch for down stays at 0', sensor: 'Arm is down', value: false },
+  ],
+  start: () => ({ x: 0, z: 0, suction: 0, held: false, waiting: false, feed: true, next: 1, belt: 0, done: 0 }),
+  step(s, q, dt, m) {
+    const x = toward(s.x, q.swing ? 1 : 0, dt / 1.2);
+    if (x !== s.x && s.z > 0.15) { m.damage('The arm was moved sideways while it was down.'); return; }
+    s.x = x;
+    s.z = toward(s.z, q.lower ? 1 : 0, dt / 0.6);
+    s.suction = q.vacuum && !m.has('leak') ? s.suction + dt : 0;
+    if (s.z > 0.9 && s.belt > 0 && s.x > 0.8 && s.held) { m.damage('A part was put on top of another one.'); return; }
+    if (!s.held && s.suction > 0.3 && s.z >= 0.999) {
+      if (s.x <= 0.001 && s.waiting) { s.held = true; s.waiting = false; s.next = 1.5; }
+    }
+    if (s.held && s.suction === 0) {
+      s.held = false;
+      if (s.z >= 0.98 && s.x >= 0.999) { s.belt = 1.5; s.done++; } else if (s.z >= 0.98 && s.x <= 0.001 && !s.waiting) s.waiting = true;
+      else { m.damage('The part was dropped.'); return; }
+    }
+    // The belt takes the part away once the arm has left it.
+    if (s.belt > 0 && s.z < 0.5) s.belt = Math.max(0, s.belt - dt);
+    if (s.feed && !s.waiting && !(s.held && s.x < 0.5)) {
+      s.next -= dt;
+      if (s.next <= 0) s.waiting = true;
+    }
+  },
+};
+
+const PUMPS = {
+  id: 'pumps',
+  title: 'Pump station with two pumps',
+  text: 'Water runs into a pit. Two pumps share the work of emptying it.',
+  facts: ['One pump manages an inflow of up to about 75 percent, both together manage all of it.', 'The float switches are 1 while they are under water.', 'Without water a pump runs dry and breaks after 2 seconds.', 'Pump 1 OK and Pump 2 OK are 0 after the motor protection has tripped.'],
+  io: [
+    input('%I0.0', 'Automatic', 'Switch', { wire: SWITCH }),
+    input('%I0.1', 'Acknowledge', 'Push button, make contact', { wire: BUTTON }),
+    input('%I0.2', 'Level stop', 'Float switch at 15 percent', { sense: (s) => s.level >= 15 }),
+    input('%I0.3', 'Level start', 'Float switch at 50 percent', { sense: (s) => s.level >= 50 }),
+    input('%I0.4', 'Level both', 'Float switch at 75 percent', { sense: (s) => s.level >= 75 }),
+    input('%I0.5', 'Level alarm', 'Float switch at 90 percent', { sense: (s) => s.level >= 90 }),
+    input('%I0.6', 'Pump 1 OK', 'Motor protection, 1 while in order', { sense: (_, m) => !m.has('trip1') }),
+    input('%I0.7', 'Pump 2 OK', 'Motor protection, 1 while in order', { sense: (_, m) => !m.has('trip2') }),
+    output('%Q0.0', 'Pump 1', 'pump1', 'Contactor of pump 1'),
+    output('%Q0.1', 'Pump 2', 'pump2', 'Contactor of pump 2'),
+    output('%Q0.2', 'Alarm lamp', 'lamp', 'Lamp on the cabinet'),
+  ],
+  controls: [{ id: 'inflow', kind: 'slider', text: 'Inflow', on: 40, set: (s, value) => { s.inflow = Math.max(0, Math.min(100, Number(value) || 0)); return ''; } }],
+  faults: [
+    { id: 'trip1', text: 'Motor protection of pump 1 has tripped' },
+    { id: 'trip2', text: 'Motor protection of pump 2 has tripped' },
+    { id: 'clog2', text: 'Pump 2 runs but moves no water' },
+  ],
+  start: () => ({ level: 30, inflow: 40, running: [false, false], starts: [0, 0], hours: [0, 0], dry: 0 }),
+  step(s, q, dt, m) {
+    [q.pump1, q.pump2].forEach((on, i) => {
+      const runs = Boolean(on) && !m.has(`trip${i + 1}`);
+      if (runs && !s.running[i]) s.starts[i]++;
+      s.running[i] = runs;
+      if (runs) s.hours[i] += dt;
+    });
+    s.level += s.inflow * 0.05 * dt;
+    s.running.forEach((runs, i) => { if (runs && !m.has(`clog${i + 1}`)) s.level -= 3.8 * dt; });
+    s.level = Math.max(0, s.level);
+    if (s.level > 100) { m.damage('The pit ran over.'); return; }
+    s.dry = s.level < 2 && s.running.some(Boolean) ? s.dry + dt : 0;
+    if (s.dry > 2) m.damage('A pump ran dry and broke.');
+  },
+};
+
+const MACHINES = [DOOR, MIXER, PICKER, PUMPS];
+const isMachine = (id) => MACHINES.some((m) => m.id === id);
+const keyOf = (address) => address.slice(2);
+const isSensor = (entry) => Boolean(entry.sense);
+
+class Plant {
+  constructor(id) {
+    this.def = MACHINES.find((m) => m.id === id);
+    this.outputs = this.def.io.filter((i) => i.drive).map((i) => ({ drive: i.drive, ...parseAddress(i.address) }));
+    this.senses = this.def.io.filter(isSensor).map((i) => ({ ...i, at: parseAddress(i.address) }));
+    this.faults = new Set();
+    this.reset();
+  }
+
+  // The machine is repaired and stands at its start. Faults that were switched on stay.
+  reset() {
+    this.state = this.def.start();
+    this.broken = '';
+    this.q = {};
+    this.settings = Object.fromEntries(this.def.controls.map((c) => [c.id, c.on ?? false]));
+  }
+
+  has(fault) { return this.faults.has(fault); }
+  damage(text) { this.broken ||= text; }
+  fail(id, on) { if (on) this.faults.add(id); else this.faults.delete(id); }
+
+  // Returns why it is not possible, or an empty text.
+  control(id, value) {
+    const c = this.def.controls.find((x) => x.id === id);
+    const why = c.set(this.state, value);
+    if (!why && c.kind !== 'button') this.settings[id] = value;
+    return why;
+  }
+
+  // read(byte, bit) gives the state of an output terminal.
+  advance(seconds, read) {
+    for (const o of this.outputs) this.q[o.drive] = read(o.byte, o.bit);
+    const parts = Math.max(1, Math.ceil(seconds / STEP - 1e-9));
+    for (let i = 0; i < parts && !this.broken; i++) this.def.step(this.state, this.q, seconds / parts, this);
+  }
+
+  sensors() {
+    return this.senses.map((i) => {
+      const fault = this.def.faults.find((f) => f.sensor === i.name && this.has(f.id));
+      const raw = i.sense(this.state, this);
+      const value = i.type === 'Bool' ? raw : Math.max(0, Math.min(ANALOG_FULL, Math.round(raw * ANALOG_FULL)));
+      return { address: i.address, at: i.at, value: fault ? fault.value : value };
+    });
+  }
+
+  sense(cpu) {
+    for (const { at, value } of this.sensors()) {
+      if (at.size === 'X') cpu.setInput(at.byte, at.bit, value);
+      else cpu.setAnalog((at.byte - 64) / 2, value);
+    }
+  }
+}
+
+function moveMachine(cpu, plant, seconds) {
+  plant.advance(seconds, (byte, bit) => cpu.output(byte, bit));
+  plant.sense(cpu);
+}
+
+function runScan(cpu, plant) {
+  cpu.scan();
+  if (plant) moveMachine(cpu, plant, cpu.program.cycleMs / 1000);
+}
+
+// Connects a machine to the project: wiring of the buttons, and a tag for
+// every terminal that has none.
+function useMachine(project, id) {
+  project.machine = id;
+  const def = MACHINES.find((m) => m.id === id);
+  if (!def) return;
+  for (const i of def.io) {
+    const key = keyOf(i.address);
+    if (i.wire) project.io[key] = { ...i.wire };
+    else if (i.sense) delete project.io[key];
+    if (project.tags.some((t) => t.address.toUpperCase() === i.address)) continue;
+    let name = i.name;
+    for (let n = 2; checkTagName(name, project.tags); n++) name = `${i.name} ${n}`;
+    project.tags.push({ name, type: i.type, address: i.address, comment: i.comment });
+  }
+}
+return { MACHINES, isMachine, keyOf, isSensor, Plant, moveMachine, runScan, useMachine };
+})();
+
+// src/core/program.js
+const module5 = (() => {
 // The project a user edits: tags, blocks, networks, and the rungs in them.
 //
 // A rung is a series { id, items }. An item is an instruction, or
@@ -639,6 +940,7 @@ const module4 = (() => {
 //   fork:     { branches: [series, ...] }  output branches, always the last item
 
 const { INSTRUCTIONS, isInstruction } = module1;
+const { isMachine } = module4;
 const { TYPES } = module2;
 
 const FORMAT = 1;
@@ -652,8 +954,10 @@ function newBlock(kind, number, name) {
   return { id: uid(), kind, number, name, networks: [newNetwork()] };
 }
 
+const newTrace = () => ({ signals: [], trigger: '', edge: 'rising', seconds: 10 });
+
 function newProject(name = 'New project') {
-  return { format: FORMAT, name, about: '', cycleMs: 10, retainBytes: 0, clock: true, tags: [], io: {}, blocks: [newBlock('OB', 1, 'Main')] };
+  return { format: FORMAT, name, about: '', cycleMs: 10, retainBytes: 0, clock: true, tags: [], io: {}, machine: '', exercise: '', watch: [], trace: newTrace(), blocks: [newBlock('OB', 1, 'Main')] };
 }
 
 function newFc(project) {
@@ -852,6 +1156,16 @@ const text = (value, max = 200) => (value === undefined || value === null ? '' :
 const list = (value) => (Array.isArray(value) ? value.filter((v) => v && typeof v === 'object') : []);
 const whole = (value, min, max, other) => (Number.isInteger(value) && value >= min && value <= max ? value : other);
 
+function readTrace(raw) {
+  const t = raw && typeof raw === 'object' ? raw : {};
+  return {
+    signals: (Array.isArray(t.signals) ? t.signals : []).filter((s) => typeof s === 'string').slice(0, 16).map((s) => text(s)),
+    trigger: text(t.trigger),
+    edge: t.edge === 'falling' ? 'falling' : 'rising',
+    seconds: whole(t.seconds, 1, 60, 10),
+  };
+}
+
 function readProject(json) {
   let raw;
   try { raw = JSON.parse(json); } catch { throw new Error('This file is not a project of this program.'); }
@@ -908,6 +1222,10 @@ function readProject(json) {
     clock: raw.clock !== false,
     tags: list(raw.tags).map((t) => ({ name: text(t.name, 60), type: Object.hasOwn(TYPES, t.type) ? t.type : 'Bool', address: text(t.address, 20), comment: text(t.comment) })),
     io,
+    machine: isMachine(raw.machine) ? raw.machine : '',
+    exercise: text(raw.exercise, 40),
+    watch: list(raw.watch).slice(0, 100).map((w) => ({ operand: text(w.operand), show: text(w.show, 10), value: text(w.value, 40) })),
+    trace: readTrace(raw.trace),
     blocks,
   };
 }
@@ -923,18 +1241,18 @@ function programText(project) {
 }
 
 const sameProgram = (a, b) => programText(a) === programText(b);
-return { FORMAT, newSeries, newNetwork, isGroup, newProject, newFc, newStartup, blockLabel, itemsOf, allItems, nextInstanceName, makeItem, retype, locate, findSeries, canInsert, insertItem, addParallel, addBranch, addOutputBranch, removeBranch, removeItem, moveItem, copyOf, copyOfNetwork, readProject, programText, sameProgram };
+return { FORMAT, newSeries, newNetwork, isGroup, newTrace, newProject, newFc, newStartup, blockLabel, itemsOf, allItems, nextInstanceName, makeItem, retype, locate, findSeries, canInsert, insertItem, addParallel, addBranch, addOutputBranch, removeBranch, removeItem, moveItem, copyOf, copyOfNetwork, readProject, programText, sameProgram };
 })();
 
 // src/core/compile.js
-const module5 = (() => {
+const module6 = (() => {
 // Turns a project into a program the controller can run, or explains why not.
 // The result shares nothing with the project, so later edits change nothing
 // in a controller that is already loaded.
 
 const { INSTRUCTIONS, argType, canEndRung } = module1;
 const { addressText, checkTagName, fitsSize, parseAddress, resolveOperand } = module3;
-const { allItems, blockLabel, isGroup, programText } = module4;
+const { allItems, blockLabel, isGroup, programText } = module5;
 const { TYPES } = module2;
 
 // What a CPU 1214C has on board, plus one analog output board.
@@ -1120,7 +1438,7 @@ return { compile };
 })();
 
 // src/core/timers.js
-const module6 = (() => {
+const module7 = (() => {
 // IEC timers and counters. "now" is the clock of the controller in ms.
 
 const newTimer = () => ({ kind: 'timer', IN: false, PT: 0, Q: false, ET: 0, start: 0, base: 0, running: false, mode: '' });
@@ -1189,12 +1507,12 @@ return { newTimer, newCounter, updateTimer, runTimer, runCounter };
 })();
 
 // src/core/execute.js
-const module7 = (() => {
+const module8 = (() => {
 // What each instruction does when a scan reaches it. Every function gets the
 // machine m, the compiled node n and the power in front of it, and returns
 // the power behind it.
 
-const { runCounter, runTimer } = module6;
+const { runCounter, runTimer } = module7;
 const { TYPES, wrap } = module2;
 
 const COMPARE = {
@@ -1315,7 +1633,7 @@ return { EXECUTE };
 })();
 
 // src/core/memory.js
-const module8 = (() => {
+const module9 = (() => {
 // One memory area of the controller. Words are stored with the high byte first.
 
 const { wrap } = module2;
@@ -1364,20 +1682,21 @@ return { Memory };
 })();
 
 // src/core/cpu.js
-const module9 = (() => {
+const module10 = (() => {
 // The controller: memory, operating states and the scan cycle.
 //
 // One scan is: read the input terminals into the process image, work through
 // OB1 network by network, copy the process image of the outputs to the
 // terminals. The clock then moves on by the cycle time.
 
-const { EXECUTE } = module7;
-const { Memory } = module8;
-const { AREAS, resolveOperand } = module3;
-const { newCounter, newTimer, updateTimer } = module6;
+const { EXECUTE } = module8;
+const { Memory } = module9;
+const { AREAS, addressText, parseAddress, resolveOperand } = module3;
+const { newCounter, newTimer, updateTimer } = module7;
 const { convert } = module2;
 
 const ANALOG_MAX = 27648;
+const TERMINAL = /^%(I0\.\d|I1\.[0-5]|Q0\.\d|Q1\.[01]|IW6[46]|QW80)$/;
 const CLOCK_PERIODS = [100, 200, 400, 500, 800, 1000, 1600, 2000];
 
 class Cpu {
@@ -1389,6 +1708,7 @@ class Cpu {
     this.areas = { I: new Memory(AREAS.I.size), Q: new Memory(AREAS.Q.size), M: new Memory(AREAS.M.size) };
     this.terminals = { I: new Memory(AREAS.I.size), Q: new Memory(AREAS.Q.size) };
     this.instances = {};
+    this.forces = new Map();
     this.flow = new Map();
     this.position = null;
     this.work = null;
@@ -1474,10 +1794,12 @@ class Cpu {
 
   * cycle() {
     this.areas.I.copyFrom(this.terminals.I);
+    this.applyForces('I', this.areas.I);
     this.systemBytes();
     this.flow = new Map();
     yield* this.runBlock(this.program.blocks.OB1);
     this.terminals.Q.copyFrom(this.areas.Q);
+    this.applyForces('Q', this.terminals.Q);
     this.time += this.program.cycleMs;
     this.scanCount++;
   }
@@ -1511,6 +1833,24 @@ class Cpu {
       this.flow.set(node.id, { in: before, out: power });
     }
     return power;
+  }
+
+  // Forcing replaces what is read from an input terminal and what is written
+  // to an output terminal. The program keeps working with its own results.
+  force(text, value) {
+    const tag = this.program?.tags?.find((t) => t.name.toLowerCase() === text.trim().toLowerCase());
+    const at = parseAddress(tag?.address ?? text);
+    const address = at && addressText(at);
+    if (!at || !TERMINAL.test(address)) return { error: `Only the terminals of the controller can be forced: %I0.0 to %I1.5, %Q0.0 to %Q1.1, %IW64, %IW66 and %QW80. ${text} is none of them.` };
+    this.forces.set(address, { ...at, type: at.size === 'X' ? 'Bool' : 'Int', value });
+    return { address };
+  }
+
+  unforce(address) { this.forces.delete(address); }
+  unforceAll() { this.forces.clear(); }
+
+  applyForces(area, memory) {
+    for (const f of this.forces.values()) if (f.area === area) memory.write(f.type, f.byte, f.bit, f.value);
   }
 
   // Access for the instructions.
@@ -1561,11 +1901,11 @@ return { ANALOG_MAX, Cpu };
 })();
 
 // src/core/rungs.js
-const module10 = (() => {
+const module11 = (() => {
 // Short notation for rungs, used by the example projects and the tests:
 //   network([or([['NO', 'Start']], [['NO', 'Motor']]), ['NC', 'Stop'], ['COIL', 'Motor']])
 
-const { makeItem, newNetwork, newSeries } = module4;
+const { makeItem, newNetwork, newSeries } = module5;
 
 function element([type, spec = {}]) {
   const item = makeItem(type);
@@ -1591,12 +1931,12 @@ return { or, out, network };
 })();
 
 // src/core/examples.js
-const module11 = (() => {
+const module12 = (() => {
 // The projects behind "Examples". Each one shows a piece of everyday practice
 // and says in its description what to try.
 
-const { newFc, newProject, newStartup } = module4;
-const { network, or, out } = module10;
+const { newFc, newProject, newStartup } = module5;
+const { network, or, out } = module11;
 
 const BUTTON = { mode: 'button', nc: false };
 const BREAK = { mode: 'button', nc: true };
@@ -1730,7 +2070,7 @@ return { EXAMPLES };
 })();
 
 // src/app/edit.js
-const module12 = (() => {
+const module13 = (() => {
 // What the editor does to a project, without any drawing.
 //
 // A cursor is { network, series, from, to }: a stretch of elements in one
@@ -1738,7 +2078,7 @@ const module12 = (() => {
 
 const { INSTRUCTIONS } = module1;
 const { MEMBERS, addressText, checkTagName, nextFreeAddress, parseAddress } = module3;
-const { addBranch, addOutputBranch, addParallel, allItems, copyOf, findSeries, insertItem, isGroup, itemsOf, locate, nextInstanceName, removeBranch, removeItem } = module4;
+const { addBranch, addOutputBranch, addParallel, allItems, copyOf, findSeries, insertItem, isGroup, itemsOf, locate, nextInstanceName, removeBranch, removeItem } = module5;
 const { canConvert } = module2;
 
 const caretAt = (network, series, index) => ({ network: network.id, series, from: index, to: index });
@@ -2008,7 +2348,7 @@ return { selected, insert, remove, branch, outputBranch, between, copy, renewIns
 })();
 
 // src/app/layout.js
-const module13 = (() => {
+const module14 = (() => {
 // Works out where everything in a network is drawn. No drawing here, so the
 // geometry can be tested without a browser.
 //
@@ -2016,7 +2356,7 @@ const module13 = (() => {
 // wire (x, w, y) and how much room it takes above and below it.
 
 const { INSTRUCTIONS } = module1;
-const { isGroup } = module4;
+const { isGroup } = module5;
 
 const GAP = 26;
 const ROW = 32;
@@ -2159,14 +2499,14 @@ return { GAP, ROW, RAIL, boxPins, sizeOf, layoutNetwork, fieldsOf };
 })();
 
 // src/app/ladder.js
-const module14 = (() => {
+const module15 = (() => {
 // Draws a network as SVG text and keeps the drawing up to date while the
 // controller runs.
 
 const { INSTRUCTIONS, argType } = module1;
-const { blockLabel } = module4;
+const { blockLabel } = module5;
 const { formatValue } = module2;
-const { boxPins, fieldsOf, ROW } = module13;
+const { boxPins, fieldsOf, ROW } = module14;
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
@@ -2314,13 +2654,13 @@ return { esc, drawNetwork, liveParts, paint, blockTitle };
 })();
 
 // src/app/controller.js
-const module15 = (() => {
+const module16 = (() => {
 // The controller on the right: operating state, terminals with their buttons,
 // switches and lamps, and the controls for simulated time.
 
-const { ANALOG_MAX } = module9;
-const { usedTerminals } = module12;
-const { esc } = module14;
+const { ANALOG_MAX } = module10;
+const { usedTerminals } = module13;
+const { esc } = module15;
 
 const WIRING = [
   ['button', false, 'NO button'],
@@ -2498,17 +2838,17 @@ return { INPUTS, OUTPUTS, wiringOf, ControllerPanel };
 })();
 
 // src/app/dock.js
-const module16 = (() => {
+const module17 = (() => {
 // The area below the program: the selected element, messages, the tag table
 // and a look into the controller.
 
 const { INSTRUCTIONS, argType } = module1;
 const { checkTagName, fitsSize, parseAddress, resolveOperand } = module3;
-const { blockLabel, itemsOf, newFc, retype } = module4;
+const { blockLabel, itemsOf, newFc, retype } = module5;
 const { TYPES, formatTime, formatValue } = module2;
-const { INPUTS, OUTPUTS } = module15;
-const { defineTag, renameInstance, renameTag, selected, tidyOperand } = module12;
-const { esc } = module14;
+const { INPUTS, OUTPUTS } = module16;
+const { defineTag, renameInstance, renameTag, selected, tidyOperand } = module13;
+const { esc } = module15;
 
 const FAMILIES = [['NO', 'NC', 'P', 'N'], ['COIL', 'NCOIL', 'S', 'R'], ['P_TRIG', 'N_TRIG'], ['SR', 'RS'], ['TON', 'TOF', 'TP', 'TONR'], ['CTU', 'CTD', 'CTUD'], ['ADD', 'SUB', 'MUL', 'DIV', 'MOD']];
 const TABS = [['element', 'Element'], ['messages', 'Messages'], ['tags', 'Tags'], ['cycle', 'Scan cycle']];
@@ -2759,14 +3099,14 @@ return { Dock };
 })();
 
 // src/app/typing.js
-const module17 = (() => {
+const module18 = (() => {
 // The text box that opens on an operand in the drawing, with suggestions.
 
 const { INSTRUCTIONS, argType } = module1;
-const { blockLabel, itemsOf, newFc } = module4;
-const { defineTag, renameInstance, suggest, tidyOperand } = module12;
-const { esc } = module14;
-const { fieldsOf } = module13;
+const { blockLabel, itemsOf, newFc } = module5;
+const { defineTag, renameInstance, suggest, tidyOperand } = module13;
+const { esc } = module15;
+const { fieldsOf } = module14;
 
 class Typing {
   constructor(app) {
@@ -2913,17 +3253,17 @@ return { Typing };
 })();
 
 // src/app/editor.js
-const module18 = (() => {
+const module19 = (() => {
 // The program area: draws the open block and turns clicks, drags and keys
 // into changes.
 
 const { INSTRUCTIONS } = module1;
-const { blockLabel, copyOfNetwork, itemsOf, locate, makeItem, moveItem, newNetwork } = module4;
+const { blockLabel, copyOfNetwork, itemsOf, locate, makeItem, moveItem, newNetwork } = module5;
 const { resolveOperand } = module3;
-const { between, branch, copy, insert, outputBranch, paste, remove, renewInstances, selected, step } = module12;
-const { drawNetwork, esc, liveParts, paint } = module14;
-const { layoutNetwork } = module13;
-const { Typing } = module17;
+const { between, branch, copy, insert, outputBranch, paste, remove, renewInstances, selected, step } = module13;
+const { drawNetwork, esc, liveParts, paint } = module15;
+const { layoutNetwork } = module14;
+const { Typing } = module18;
 
 const LETTERS = { c: 'NO', x: 'NC', o: 'COIL', t: 'TON' };
 
@@ -3318,11 +3658,11 @@ return { Editor };
 })();
 
 // src/app/palette.js
-const module19 = (() => {
+const module20 = (() => {
 // The instruction list on the left.
 
 const { GROUPS, INSTRUCTIONS } = module1;
-const { esc } = module14;
+const { esc } = module15;
 
 function tileIcon(type) {
   const { shape, glyph, label } = INSTRUCTIONS[type];
@@ -3345,21 +3685,21 @@ return { tileIcon, drawPalette };
 })();
 
 // src/app/main.js
-const module20 = (() => {
+const module21 = (() => {
 // Ties everything together: the project with its history, the controller and
 // its clock, and the parts of the page.
 
-const { compile } = module5;
-const { Cpu } = module9;
-const { EXAMPLES } = module11;
+const { compile } = module6;
+const { Cpu } = module10;
+const { EXAMPLES } = module12;
 const { GROUPS, INSTRUCTIONS } = module1;
-const { blockLabel, newFc, newProject, newStartup, programText, readProject } = module4;
-const { ControllerPanel } = module15;
-const { Dock } = module16;
-const { History } = module12;
-const { Editor } = module18;
-const { blockTitle, esc } = module14;
-const { drawPalette, tileIcon } = module19;
+const { blockLabel, newFc, newProject, newStartup, programText, readProject } = module5;
+const { ControllerPanel } = module16;
+const { Dock } = module17;
+const { History } = module13;
+const { Editor } = module19;
+const { blockTitle, esc } = module15;
+const { drawPalette, tileIcon } = module20;
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'plc-simulator';
