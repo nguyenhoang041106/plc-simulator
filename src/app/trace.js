@@ -63,6 +63,8 @@ export class TraceView {
     this.window = null; // { from, to } while zoomed in
     this.setup = null; // whether the settings are unfolded, null before anybody chose
     this.drawn = 0;
+    this.title = ''; // of a record that comes from a check and not from the running controller
+    this.failed = null;
   }
 
   html() {
@@ -175,9 +177,9 @@ export class TraceView {
     ].join('');
     const index = this.at === null ? times.length - 1 : this.sampleAt(this.at);
     this.nowTexts.forEach((el, i) => { el.textContent = formatValue(signals[i].type, signals[i].type === 'Bool' ? Boolean(values[i][index]) : values[i][index]); });
-    const parts = [STATES[this.tracer.state]];
+    const parts = [this.title || STATES[this.tracer.state]];
     if (this.at !== null) parts.push(`at ${seconds(times[index] - g.zero, 1)}${trigger === null ? '' : ' from the trigger'}`);
-    if (this.marks.length === 1) parts.push(`A at ${seconds(this.marks[0] - g.zero, 1)}, click again for B`);
+    if (this.marks.length === 1) parts.push(this.title && this.marks[0] === this.failed ? 'it failed at A' : `A at ${seconds(this.marks[0] - g.zero, 1)}, click again for B`);
     if (this.marks.length === 2) {
       const [a, b] = this.marks;
       parts.push(`A to B: ${Math.round(Math.abs(b - a))} ms, ${Math.abs(this.sampleAt(b) - this.sampleAt(a))} scans`);

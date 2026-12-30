@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { before, test } from 'node:test';
 import { JSDOM, VirtualConsole } from 'jsdom';
+import { network, or } from '../src/core/rungs.js';
 
 let html;
 before(() => {
@@ -377,5 +378,70 @@ test('the trace records signals and measures between two marks', () => {
   p.click(p.$('[data-trace-do=all]'));
   p.key(p.$('#chart'), 'ArrowLeft');
   p.key(p.$('#chart'), 'Escape');
+  assert.deepEqual(p.errors, []);
+});
+
+// ---- exercises
+
+const openExercise = (p, id) => { p.click(p.$('[data-tab=exercises]')); p.click(p.$(`[data-exercise="${id}"]`)); };
+const checkNow = (p) => p.click(p.$('[data-exercise-do=check]'));
+
+test('an exercise opens with its tags and wiring, and a check says what is missing', () => {
+  const p = page();
+  openExercise(p, 'start-stop');
+  assert.equal(p.app.project.exercise, 'start-stop');
+  assert.equal(p.app.project.tags.length, 4);
+  assert.equal(p.app.cpu.input(0, 1), true, 'the break contact gives 1 at rest');
+  assert.match(p.$('.dock .panel').textContent, /Stop switches it off/);
+  checkNow(p);
+  assert.match(p.$('.result').textContent, /error|Motor should be on/);
+});
+
+test('hints come one by one, the solution passes but is not counted as solved', () => {
+  const p = page();
+  openExercise(p, 'stairs');
+  assert.equal(p.document.querySelectorAll('.clue').length, 0);
+  p.click(p.$('[data-exercise-do=hint]'));
+  p.click(p.$('[data-exercise-do=hint]'));
+  assert.equal(p.document.querySelectorAll('.clue').length, 2);
+  p.click(p.$('[data-exercise-do=solution]'));
+  checkNow(p);
+  assert.match(p.$('.result').textContent, /All 4 checks passed/);
+  p.click(p.$('[data-exercise-do=list]'));
+  assert.doesNotMatch(p.$('[data-exercise="stairs"]').textContent, /solved/i);
+  assert.deepEqual(p.errors, []);
+});
+
+test('a failed check goes to the trace, an own solution is ticked, and work is kept', () => {
+  const p = page();
+  openExercise(p, 'stairs');
+  const networks = (...rungs) => p.app.change((project) => {
+    project.blocks[0].networks = p.window.JSON.parse(JSON.stringify(rungs.map((rung, i) => network(rung, `N${i}`))));
+  });
+  const lower = [['NO', 'Switch bottom'], ['NC', 'Switch top']];
+  networks([or(lower, [['NO', 'Switch top']]), ['COIL', 'Light']]);
+  checkNow(p);
+  assert.match(p.$('.result').textContent, /1 of 4 checks failed/);
+  assert.match(p.$('.result').textContent, /Light should be off after the second switch/);
+  p.click(p.$('[data-exercise-do=trace]'));
+  assert.equal(p.app.dock.tab, 'trace');
+  assert.match(p.$('#traceState').textContent, /On at the bottom, off at the top/);
+  assert.equal(p.document.querySelectorAll('.chart .name').length, 3);
+  assert.equal(p.document.querySelectorAll('.chart .mark').length, 1, 'the failure is marked');
+
+  p.click(p.$('[data-tab=exercises]'));
+  networks([or([['NC', 'Switch bottom'], ['NO', 'Switch top']], lower), ['COIL', 'Light']]);
+  assert.match(p.$('.result').textContent, /changed since/);
+  checkNow(p);
+  assert.match(p.$('.result').textContent, /All 4 checks passed/);
+  p.click(p.$('[data-exercise-do=list]'));
+  assert.match(p.$('[data-exercise="stairs"]').textContent, /solved/i);
+  openExercise(p, 'count');
+  p.click(p.$('[data-exercise-do=list]'));
+  openExercise(p, 'stairs');
+  assert.equal(p.app.project.blocks[0].networks.length, 1);
+  assert.equal(p.app.project.blocks[0].networks[0].rung.items.length, 2, 'the work is still there');
+  p.click(p.$('[data-exercise-do=over]'));
+  assert.equal(p.app.project.blocks[0].networks[0].rung.items.length, 0);
   assert.deepEqual(p.errors, []);
 });

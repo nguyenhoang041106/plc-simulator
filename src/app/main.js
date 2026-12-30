@@ -15,11 +15,9 @@ import { Editor } from './editor.js';
 import { blockTitle, esc } from './ladder.js';
 import { MachinePanel } from './machine.js';
 import { drawPalette, tileIcon } from './palette.js';
+import { recall, remember } from './store.js';
 
 const $ = (id) => document.getElementById(id);
-const STORE = 'plc-simulator';
-const remember = (key, value) => { try { localStorage.setItem(`${STORE}-${key}`, value); } catch { /* private window: nothing is kept */ } };
-const recall = (key) => { try { return localStorage.getItem(`${STORE}-${key}`); } catch { return null; } };
 
 class App {
   constructor() {
@@ -73,7 +71,9 @@ class App {
     this.draw('blocks');
     this.draw('controller');
     this.showSync();
-    remember('project', JSON.stringify(this.project));
+    const kept = JSON.stringify(this.project);
+    remember('project', kept);
+    if (this.project.exercise) remember(`exercise-${this.project.exercise}`, kept);
   }
 
   // A part of the page is not redrawn while the mouse button is down in it,
@@ -145,6 +145,21 @@ class App {
     const { trace, error } = Trace.start(this.project.trace, this.project, this.cpu);
     if (error) this.toast(error); else this.tracer = trace;
   }
+
+  // The record of a check that failed.
+  showTrace({ text, time, trace }) {
+    this.tracer = trace;
+    const view = this.dock.views.trace;
+    view.reset();
+    view.setup = false;
+    view.title = `Check: ${text}`;
+    view.failed = time * 1000 - trace.cycleMs;
+    view.marks = [view.failed];
+    this.dock.show('trace');
+  }
+
+  // Exercises are kept anyway.
+  mayReplace() { return !this.history.past.length || Boolean(this.project.exercise) || window.confirm('Close this project? Save it first if you want to keep it.'); }
 
   ioNames() { return terminalNames(this.project); }
 
@@ -423,13 +438,12 @@ $('grip').addEventListener('keydown', (e) => {
 // ---- top bar
 
 $('examples').innerHTML = `<option value="">Examples</option>${EXAMPLES.map((e) => `<option value="${e.id}" title="${esc(e.text)}">${esc(e.title)}</option>`).join('')}`;
-const mayReplace = () => !app.history.past.length || window.confirm('Close this project? Save it first if you want to keep it.');
 $('examples').addEventListener('change', (e) => {
   const example = EXAMPLES.find((x) => x.id === e.target.value);
   e.target.value = '';
-  if (example && mayReplace()) { app.open(example.make(), { start: true }); app.show('program'); }
+  if (example && app.mayReplace()) { app.open(example.make(), { start: true }); app.show('program'); }
 });
-$('new').addEventListener('click', () => { if (mayReplace()) app.open(newProject()); });
+$('new').addEventListener('click', () => { if (app.mayReplace()) app.open(newProject()); });
 $('open').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', async (e) => {
   const [file] = e.target.files;
@@ -437,7 +451,7 @@ $('file').addEventListener('change', async (e) => {
   if (!file) return;
   try {
     const project = readProject(await file.text());
-    if (mayReplace()) app.open(project);
+    if (app.mayReplace()) app.open(project);
   } catch (error) { app.toast(error.message); }
 });
 $('save').addEventListener('click', () => app.save());

@@ -144,8 +144,8 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: 218px minma
 .grip:hover, .grip:focus-visible { background: var(--accent); opacity: .5; outline: none; }
 .dock.closed .grip { display: none; }
 .dock.closed .panel { display: none; }
-.tabs { display: flex; gap: 2px; padding: 4px 8px 0; border-bottom: 1px solid var(--edge); }
-.tabs button { border-radius: 5px 5px 0 0; border-bottom: none; background: none; border-color: transparent; }
+.tabs { display: flex; gap: 2px; overflow-x: auto; padding: 4px 8px 0; border-bottom: 1px solid var(--edge); }
+.tabs button { white-space: nowrap; flex: none; border-radius: 5px 5px 0 0; border-bottom: none; background: none; border-color: transparent; }
 .tabs button[aria-selected=true] { background: var(--paper); border-color: var(--edge); font-weight: 600; }
 .tabs .fold { margin-left: auto; }
 .count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; font-size: 12px; background: var(--edge); }
@@ -186,7 +186,7 @@ td.num, .mono { font-family: var(--mono); }
 .tag-table .new { display: flex; gap: 4px; }
 .tag-table .live.wrong { background: none; color: var(--error); font-family: inherit; font-weight: 400; max-width: 260px; }
 .tag-table tr.forced .live::after { content: " F"; color: var(--warn); }
-.row { display: flex; flex-wrap: wrap; gap: 6px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .forces { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; background: var(--warn-bg); border: 1px solid var(--amber); border-radius: 6px; padding: 3px 10px; margin-bottom: 8px; }
 .forces ul { display: flex; flex-wrap: wrap; gap: 0 14px; list-style: none; margin: 0; padding: 0; flex: 1; }
 .setup > summary { cursor: pointer; font-weight: 600; }
@@ -212,6 +212,30 @@ td.num, .mono { font-family: var(--mono); }
 .chart .cursor { stroke: var(--soft); fill: none; }
 .chart .mark { stroke: var(--ink); stroke-width: 1.5; fill: none; }
 .chart .mark-name { font-weight: 700; }
+
+.exercise-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 4px 22px; align-items: start; }
+.exercise-list h3, .exercise h3 { margin: 6px 0 4px; font-size: 15px; }
+.exercise-list ul { list-style: none; margin: 0; padding: 0; }
+.exercise-list li button { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; width: 100%; text-align: left; padding: 6px 8px; white-space: normal; }
+.exercise-list li span:last-child { grid-column: 1 / -1; color: var(--soft); font-size: 13px; }
+.solved { color: var(--power); font-size: 13px; font-weight: 600; }
+.exercise { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 0 28px; }
+
+.exercise-bar { position: sticky; top: -8px; background: var(--paper); padding: 8px 0 4px; margin: -8px 0 0; z-index: 1; }
+.exercise p, .exercise ul { max-width: 68ch; }
+.exercise ul { margin: 6px 0; padding-left: 20px; }
+.clue { background: var(--accent-bg); border-radius: 5px; padding: 6px 10px; }
+.verdict { font-weight: 600; font-size: 15px; }
+.verdict.good, .checks .ok b { color: var(--power); }
+.verdict.bad, .checks .bad > b { color: var(--error); }
+.result .stale { color: var(--warn); }
+.exercise .checks { list-style: none; padding: 0; }
+.checks > li { padding: 3px 0; }
+.checks .bad p { margin: 2px 0 4px 18px; }
+.checks .bad details, .checks .bad button { margin: 0 0 4px 18px; }
+.checks summary { cursor: pointer; color: var(--soft); }
+.checks ol { list-style: none; margin: 4px 0; padding: 0; }
+.checks ol code { display: inline-block; min-width: 7ch; text-align: right; margin-right: 6px; font-family: var(--mono); font-size: 12px; }
 
 .right { background: var(--case); color: var(--case-ink); overflow: auto; padding: 10px; }
 .right button, .right select { background: var(--case-2); border-color: #0006; color: var(--case-ink); }
@@ -320,6 +344,7 @@ td.num, .mono { font-family: var(--mono); }
   .io .press { min-height: 42px; width: 96px; }
   .io .wiring { width: 96px; min-height: 42px; }
   .dock { height: 200px; }
+  .exercise { grid-template-columns: 1fr; }
   .grip { display: none; }
 }
 @media (max-width: 560px) {

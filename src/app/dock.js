@@ -7,12 +7,13 @@ import { blockLabel, itemsOf, newFc, retype } from '../core/program.js';
 import { TYPES, formatTime, formatValue } from '../core/types.js';
 import { INPUTS, OUTPUTS } from './controller.js';
 import { defineTag, renameInstance, renameTag, selected, tidyOperand } from './edit.js';
+import { ExerciseView } from './exercises.js';
 import { esc } from './ladder.js';
 import { TraceView } from './trace.js';
 import { WatchView } from './watch.js';
 
 const FAMILIES = [['NO', 'NC', 'P', 'N'], ['COIL', 'NCOIL', 'S', 'R'], ['P_TRIG', 'N_TRIG'], ['SR', 'RS'], ['TON', 'TOF', 'TP', 'TONR'], ['CTU', 'CTD', 'CTUD'], ['ADD', 'SUB', 'MUL', 'DIV', 'MOD']];
-const TABS = [['element', 'Element'], ['messages', 'Messages'], ['tags', 'Tags'], ['watch', 'Watch'], ['trace', 'Trace'], ['cycle', 'Scan cycle']];
+const TABS = [['element', 'Element'], ['messages', 'Messages'], ['tags', 'Tags'], ['watch', 'Watch'], ['trace', 'Trace'], ['cycle', 'Scan cycle'], ['exercises', 'Exercises']];
 const TALL = ['trace', 'exercises'];
 const options = (list, now) => list.map((v) => { const [value, text] = Array.isArray(v) ? v : [v, v]; return `<option value="${esc(value)}"${value === now ? ' selected' : ''}>${esc(text)}</option>`; }).join('');
 
@@ -23,7 +24,7 @@ export class Dock {
     this.panel = panel;
     this.tab = 'element';
     this.closed = false;
-    this.views = { watch: new WatchView(app, panel), trace: new TraceView(app, panel) };
+    this.views = { watch: new WatchView(app, panel), trace: new TraceView(app, panel), exercises: new ExerciseView(app, panel) };
     tabs.addEventListener('click', (e) => {
       const button = e.target.closest('button');
       if (button?.dataset.tab) this.show(button.dataset.tab);

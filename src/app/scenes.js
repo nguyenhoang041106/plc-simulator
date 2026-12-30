@@ -20,7 +20,7 @@ export const SCENES = {
       <rect class="m-box" x="66" y="146" width="8" height="8"/><rect class="m-box" x="230" y="146" width="8" height="8"/>
       ${lamp('light', 152, 36)}
       <path data-p="up" class="m-arrow" d="M20 58l-9 14h6v14h6v-14h6Z"/><path data-p="down" class="m-arrow" d="M20 146l-9-14h6v-14h6v14h6Z"/>
-      ${mark('open', 272, 56, 'open')}${mark('closed', 272, 168, 'closed')}<path class="m-ground" d="M0 172H320"/>`,
+      ${mark('open', 272, 56, 'open')}${mark('closed', 272, 160, 'closed')}<path class="m-ground" d="M0 172H320"/>`,
     paint(get, { state: s, q, broken }) {
       set(get('leaf'), { transform: `translate(0 ${(-114 * s.y).toFixed(1)})` });
       get('car').style.display = s.car ? '' : 'none';

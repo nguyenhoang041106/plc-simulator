@@ -1,6 +1,6 @@
 # PLC ladder simulator
 
-A ladder logic editor with a simulated controller, in one HTML file. It works offline and needs no installation. The controller is modelled on the Siemens S7-1200: tags with data types, a process image, IEC timers and counters, OB1, a startup block and functions.
+A ladder logic editor with a simulated controller, machines to control and exercises, in one HTML file. It works offline and needs no installation. The controller is modelled on the Siemens S7-1200: tags with data types, a process image, IEC timers and counters, OB1, a startup block and functions.
 
 Open `plc-simulator.html` with a double-click. It starts with a running motor starter.
 
@@ -10,6 +10,10 @@ Open `plc-simulator.html` with a double-click. It starts with a running motor st
 - **Controller.** Edits do nothing until **Load and run**. While the loaded program and the shown one are the same, the power flow, the values and the timers are drawn live.
 - **Scan cycle.** Hold the time and go on network by network. The Scan cycle tab shows the terminals next to the process image, so it is visible that an output changes only at the end of the scan.
 - **Messages.** Missing operands, wrong data types, coils written twice, overlapping addresses, edge bits used twice and similar mistakes, each with a link to the place.
+- **Machines.** A garage door, a mixing tank, a pick and place arm and a station with two pumps. They are wired to the controller, move with its outputs and answer with their sensors. A program with a mistake can break them, and the page says why. Each has faults to switch on, such as a stuck sensor or a tripped motor protection.
+- **Watch table and forcing.** Values from anywhere in the controller, changed once with **Modify**, or an input or output terminal held at a value with **Force**.
+- **Trace.** Up to 16 signals, one sample per scan, with a trigger. Click two moments to measure the time between them, or save the record as a table.
+- **Exercises.** 13 tasks from a light with two switches to a complete pick and place sequence. **Check** tries the program out in several situations, says what went wrong and when, and shows that moment in the trace. Hints come one at a time, and there is a solution for each.
 - **Seven examples.** Motor starter, star-delta starter, flashing light, car park counter, analog level control, first fault alarm, startup block with a function.
 
 ## A first program
@@ -19,6 +23,14 @@ Open `plc-simulator.html` with a double-click. It starts with a running motor st
 3. Press `T`, type `3s`, press Enter.
 4. Press `O`, type `Lamp`, press Enter.
 5. Press **Load and run** and close the switch of `Start` on the right. The lamp comes on after three seconds.
+
+## An exercise
+
+1. Open the **Exercises** tab below the program and choose one, for example Garage door.
+2. Read the task and draw the program. **Load and run** tries it on the machine at the right.
+3. Press **Check**. For each check that fails there is a reason, a list of what was done, and the record in the trace.
+
+The checks run on a controller and a machine of their own, much faster than real time, so nothing on the page is disturbed. They only look at the terminals. Any program that does what the task says passes, however it is written. A program that passes has been tried in these situations and no others.
 
 ## Instructions
 
@@ -35,7 +47,7 @@ Data types: Bool, Byte, Word, DWord, Int, DInt, Real, Time. The controller has 1
 
 ## Limits
 
-This is a simulator for learning. It does not replace TIA Portal or work with a real controller, and it cannot open or write TIA Portal projects. The names, menus and shortcuts here are its own.
+This is a simulator for learning. It does not replace TIA Portal or work with a real controller, and it cannot open or write TIA Portal projects. The names, menus and shortcuts here are its own. The machines are simple models with invented times and sizes.
 
 Not included: data blocks, function blocks written by the user, function parameters, structured text, interrupts, hardware configuration and communication. The cycle time is a fixed setting, while a real controller needs as long as the program takes. Behaviour that could not be confirmed is listed in [docs/scan-engine.md](docs/scan-engine.md).
 
@@ -46,9 +58,9 @@ Do not use it to decide whether a program is safe for a real machine.
 | Path | Contents |
 | --- | --- |
 | `plc-simulator.html` | The finished page |
-| `src/core/` | Controller, compiler, instructions, examples. No page code |
+| `src/core/` | Controller, compiler, instructions, machines, trace, exercises, examples. No page code |
 | `src/app/` | Editor and page |
-| `tests/` | Tests for the engine, the editing commands and the built page |
+| `tests/` | Tests for the engine, the machines, the exercises, the editing commands and the built page |
 | `tools/build.mjs` | Puts everything into the one HTML file |
 
 Working on it needs Node 22 or later: `npm install`, `npm test`, `npm run build`.
