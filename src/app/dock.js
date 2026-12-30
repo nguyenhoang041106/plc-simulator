@@ -23,7 +23,7 @@ export class Dock {
     this.tabs = tabs;
     this.panel = panel;
     this.tab = 'element';
-    this.closed = false;
+    this.closed = window.innerWidth <= 560;
     this.views = { watch: new WatchView(app, panel), trace: new TraceView(app, panel), exercises: new ExerciseView(app, panel) };
     tabs.addEventListener('click', (e) => {
       const button = e.target.closest('button');
@@ -77,7 +77,7 @@ export class Dock {
     const { items, item } = this.current();
     if (!item) {
       return `<p>${items.length ? 'Several elements are selected. <b>Branch</b> puts a parallel way around them, <kbd>Del</kbd> removes them.' : 'Click an element to see what it does and to change it. Click a wire to choose where the next instruction goes.'}</p>
-        <ul class="keys"><li><kbd>C</kbd> normally open contact</li><li><kbd>X</kbd> normally closed contact</li><li><kbd>O</kbd> output coil</li><li><kbd>T</kbd> on-delay timer</li><li><kbd>B</kbd> parallel branch around the selection</li><li><kbd>V</kbd> output branch</li><li><kbd>N</kbd> new network</li><li><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> move, with <kbd>Shift</kbd> select more</li><li><kbd>Enter</kbd> edit the operand</li><li><kbd>Del</kbd> remove</li><li><kbd>Ctrl</kbd>+<kbd>C</kbd> <kbd>X</kbd> <kbd>V</kbd> copy, cut, paste</li><li><kbd>Ctrl</kbd>+<kbd>Z</kbd> <kbd>Y</kbd> undo, redo</li></ul>`;
+        <ul class="keys"><li><kbd>C</kbd> normally open contact</li><li><kbd>X</kbd> normally closed contact</li><li><kbd>O</kbd> output coil</li><li><kbd>T</kbd> on-delay timer</li><li><kbd>B</kbd> parallel branch around the selection</li><li><kbd>V</kbd> output branch</li><li><kbd>N</kbd> new network</li><li><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> move, with <kbd>Shift</kbd> select more</li><li><kbd>Enter</kbd> edit the operand</li><li><kbd>Del</kbd> remove</li><li><kbd>Ctrl</kbd>+<kbd>C</kbd> <kbd>X</kbd> <kbd>V</kbd> copy, cut, paste</li><li><kbd>Ctrl</kbd>+<kbd>Z</kbd> <kbd>Y</kbd> undo, redo</li><li><kbd>F1</kbd> guide</li></ul>`;
     }
     const def = INSTRUCTIONS[item.type];
     const family = FAMILIES.find((f) => f.includes(item.type));
@@ -92,7 +92,7 @@ export class Dock {
       fields.push(`<label class="wide">${title} (${argType(item, a)}${a.optional ? ', optional' : ''})<input data-set="arg" data-name="${a.name}" value="${esc(item.args[a.name])}" spellcheck="false"></label>`);
     }
     const problems = app.compiled.messages.filter((m) => m.item === item.id);
-    return `<p><b>${esc(def.name)}</b>. ${esc(def.help)}</p>${problems.map((m) => this.message(m)).join('')}<div class="fields">${fields.join('')}</div>`;
+    return `<p><b>${esc(def.name)}</b>. ${esc(def.help)} <button class="link" data-guide="i-${item.type}">Example and timing</button></p>${problems.map((m) => this.message(m)).join('')}<div class="fields">${fields.join('')}</div>`;
   }
 
   // ---- messages
@@ -202,6 +202,7 @@ export class Dock {
     if (this.view) { this.view.click(button, e); return; }
     if (!button) return;
     const messages = this.shown;
+    if (button.dataset.guide) app.guide.open(button.dataset.guide);
     if (button.dataset.go) app.goTo(messages[Number(button.dataset.go)]);
     if (button.dataset.define) {
       const m = messages[Number(button.dataset.define)];

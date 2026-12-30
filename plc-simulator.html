@@ -143,8 +143,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: 218px minma
 .choices li small { color: var(--soft); font-family: var(--mono); white-space: nowrap; }
 .choices li.active { background: var(--accent-bg); }
 
-.dock { border-top: 1px solid var(--edge); background: var(--panel); height: 236px; display: flex; flex-direction: column; flex: none; }
-.dock { position: relative; }
+.dock { position: relative; border-top: 1px solid var(--edge); background: var(--panel); height: 236px; display: flex; flex-direction: column; flex: none; }
 .dock.tall { height: 46vh; }
 .dock.closed { height: auto !important; }
 .grip { position: absolute; inset: -5px 0 auto; height: 9px; cursor: row-resize; touch-action: none; z-index: 5; }
@@ -154,7 +153,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: 218px minma
 .tabs { display: flex; gap: 2px; overflow-x: auto; padding: 4px 8px 0; border-bottom: 1px solid var(--edge); }
 .tabs button { white-space: nowrap; flex: none; border-radius: 5px 5px 0 0; border-bottom: none; background: none; border-color: transparent; }
 .tabs button[aria-selected=true] { background: var(--paper); border-color: var(--edge); font-weight: 600; }
-.tabs .fold { margin-left: auto; }
+.tabs .fold { margin-left: auto; position: sticky; right: -8px; background: var(--panel); border-radius: 0; }
 .count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; font-size: 12px; background: var(--edge); }
 .count.error { background: var(--error); color: var(--paper); }
 .count.warning { background: var(--warn); color: var(--paper); }
@@ -291,7 +290,7 @@ td.num, .mono { font-family: var(--mono); }
 .picture svg { display: block; width: 100%; background: #0a1012; border-radius: 6px; }
 .picture text { font: 10px system-ui, "Segoe UI", sans-serif; fill: var(--case-soft); }
 .picture .m-num { font: 11px var(--mono); fill: var(--case-ink); }
-.broken { position: absolute; inset: auto 6px 6px; display: flex; gap: 8px; align-items: center; background: #8f241d; color: #fff; border-radius: 5px; padding: 6px 8px; font-size: 13px; }
+.broken { margin-top: 5px; display: flex; gap: 8px; align-items: center; background: #8f241d; color: #fff; border-radius: 5px; padding: 6px 8px; font-size: 13px; }
 .broken span { flex: 1; }
 .controls { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .controls button { flex: 1; font-size: 13px; }
@@ -333,6 +332,47 @@ td.num, .mono { font-family: var(--mono); }
 .m-lamp.on { fill: var(--amber); }
 .m-pump.bad { fill: #a5322a; }
 
+button.link { background: none; border: none; padding: 0; min-height: 0; color: var(--accent); text-decoration: underline; text-align: left; }
+#guide { width: min(1120px, calc(100vw - 32px)); height: calc(100vh - 32px); max-width: none; max-height: none; padding: 0; border: 1px solid var(--edge); border-radius: 8px; background: var(--paper); color: var(--ink); }
+#guide::backdrop { background: #0008; }
+.guide { display: grid; grid-template: auto minmax(0, 1fr) / 262px minmax(0, 1fr); height: 100%; }
+.guide > header { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; padding: 7px 14px; background: var(--panel); border-bottom: 1px solid var(--edge); }
+.guide > header b { font-size: 15px; }
+.guide > header select { display: none; flex: 1; min-width: 0; }
+.guide > header [data-close] { margin-left: auto; }
+.guide nav { overflow: auto; padding: 4px 8px 16px; background: var(--panel); border-right: 1px solid var(--edge); }
+.guide nav button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; }
+.guide nav button[aria-current] { background: var(--accent-bg); font-weight: 600; }
+.guide nav svg { width: 34px; height: 19px; flex: none; }
+.guide .ink { stroke: var(--ink); stroke-width: 1.8; fill: none; }
+.guide nav text { font: 700 11px var(--mono); fill: var(--ink); }
+.guide article { overflow: auto; padding: 16px 28px 24px; outline: none; font-size: 15px; line-height: 1.5; }
+.guide h1 { font-size: 22px; line-height: 1.25; margin: 0 0 10px; }
+.guide article h2 { font-size: 16px; color: var(--ink); padding: 0; margin: 20px 0 6px; }
+.guide article p, .guide article ul, .guide article ol { max-width: 70ch; margin: 0 0 10px; }
+.guide article li { margin-bottom: 4px; }
+.guide article ul, .guide article ol { padding-left: 24px; }
+.guide .lead { font-size: 16px; }
+.guide .small { font-size: 14px; color: var(--soft); }
+.guide code { font: 13px var(--mono); background: var(--panel); border-radius: 3px; padding: 0 3px; }
+.guide .wide { overflow-x: auto; margin-bottom: 10px; }
+.facts { font-size: 14px; }
+.facts th { padding: 4px 18px 4px 0; border-bottom: 1px solid var(--edge); }
+.facts td { padding: 4px 18px 4px 0; border-bottom: 1px solid var(--grid); vertical-align: top; }
+.key-table td { padding: 3px 18px 3px 0; font-size: 14px; }
+.key-table td:first-child { white-space: nowrap; }
+.guide footer { display: flex; justify-content: space-between; gap: 10px; margin-top: 26px; padding-top: 12px; border-top: 1px solid var(--edge); }
+.demo { border: 1px solid var(--edge); border-radius: 6px; margin: 6px 0 12px; }
+.demo-net { padding: 5px 12px 0; font-size: 13px; color: var(--soft); }
+.demo-net + .canvas { border-bottom: 1px solid var(--grid); }
+.demo .slot { display: none; }
+.demo .element, .demo .operand { cursor: default; }
+.demo .operand:hover rect { fill: transparent; }
+.demo .chart { padding: 6px 10px 0; }
+.moment { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 2px 12px 10px; font-size: 13px; color: var(--soft); }
+.moment span { min-width: 172px; }
+.moment input { flex: 1; min-width: 160px; accent-color: var(--accent); }
+
 #toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .15s; pointer-events: none; z-index: 60; max-width: 90vw; }
 #toast.show { opacity: 1; }
 
@@ -354,10 +394,34 @@ td.num, .mono { font-family: var(--mono); }
   .exercise { grid-template-columns: 1fr; }
   .grip { display: none; }
 }
+@media (max-width: 760px) {
+  #guide { width: 100vw; height: 100vh; height: 100dvh; margin: 0; border: none; border-radius: 0; }
+  .guide { grid-template-columns: minmax(0, 1fr); }
+  .guide nav { display: none; }
+  .guide > header select { display: block; }
+  .guide article { padding: 14px 14px 24px; }
+  .guide button, .guide select { min-height: 36px; }
+  .guide button.link { min-height: 0; }
+}
 @media (max-width: 560px) {
-  .brand input { width: 200px; }
-  .push { margin-left: 0; }
+  .top { gap: 6px; padding: 6px 10px; }
+  .top .group { display: contents; }
+  .top button, .top select { min-height: 36px; padding: 4px 9px; }
+  .brand { flex: 1 0 150px; min-width: 0; }
+  .brand input { width: 100%; min-width: 0; }
+  #help, #load { order: -1; }
+  .brand { order: -2; }
+  #load { padding: 4px 10px; }
+  #examples { flex: 1 1 60px; min-width: 60px; }
+  .top [data-sign] { font-size: 0; }
+  .top [data-sign]::before { content: attr(data-sign); font-size: 18px; line-height: 1; }
+  .sync { display: none; }
+  .sync.stale { display: block; width: 100%; }
+  .block-head span { display: none; }
+  .tools { flex-wrap: nowrap; overflow-x: auto; }
+  .tools > * { flex: none; }
   .tools button, .tools select { min-height: 36px; }
+  .tools select { width: 90px; }
   .net-head .extra { display: none; }
 }
 @media print { .left, .right, .dock, .tools, .top, .views { display: none !important; } main { display: block; } .editor { overflow: visible; } body { background: none; } }
@@ -374,13 +438,14 @@ td.num, .mono { font-family: var(--mono); }
     <input type="file" id="file" accept=".json,application/json" hidden>
   </div>
   <div class="group">
-    <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
-    <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
+    <button id="undo" data-sign="↶" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="redo" data-sign="↷" title="Redo (Ctrl+Y)">Redo</button>
   </div>
   <div class="group push">
     <span id="sync" class="sync"></span>
     <button id="load" class="primary">Load and run</button>
-    <button id="theme" title="Light or dark" >Theme</button>
+    <button id="theme" data-sign="◐" title="Light or dark">Theme</button>
+    <button id="help" title="How it works, every instruction with an example, common patterns (F1)">Guide</button>
   </div>
 </header>
 <nav class="views" aria-label="Views">
@@ -402,6 +467,7 @@ td.num, .mono { font-family: var(--mono); }
   </section>
   <aside class="right" aria-label="Controller" id="controller"><div id="cpuBox"></div><div id="machine"></div><div id="ioBox"></div></aside>
 </main>
+<dialog id="guide" aria-label="Guide" data-version="0.1.0"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 'use strict';
@@ -2659,7 +2725,7 @@ function sizeOf(item) {
   if (def.shape === 'box') {
     const { left, right } = boxPins(item);
     const room = (pins) => (pins.length ? Math.max(...pins.map((p) => textWidth(item.args[p.name], 58, 150) + 8)) : 0);
-    const body = Math.max(92, textWidth(def.label, 60, 120), item.type === 'CALL' ? 116 : 0);
+    const body = Math.max(92, textWidth(def.label, 60, 120), item.type === 'CALL' ? 148 : 0);
     const top = def.instance || def.args.some((a) => a.above);
     const [l, r] = [room(left), room(right)];
     const name = def.instance ? textWidth(item.instance, 0, 200) : top ? textWidth(item.args.operand, 0, 200) : 0;
@@ -2767,7 +2833,7 @@ function fieldsOf(item, size) {
     const out = [];
     const middle = size.left + size.body / 2;
     if (def.instance) out.push(field({ name: 'instance', type: 'name', dir: 'name' }, middle - 65, -66, 130, 'middle'));
-    if (item.type === 'CALL') out.push(field({ name: 'fc', type: 'block', dir: 'name' }, size.left + 4, -24, size.body - 8, 'middle'));
+    if (item.type === 'CALL') out.push(field({ name: 'fc', type: 'block', dir: 'name' }, size.left + 4, -31, size.body - 8, 'middle'));
     for (const a of def.args) {
       if (a.above) out.push(field(a, middle - 65, -66, 130, 'middle'));
       if (a.below) out.push(field(a, middle - 65, 14, 130, 'middle'));
@@ -2882,7 +2948,7 @@ function drawNetwork(layout, view) {
   const empty = layout.series.filter((s) => s.empty).map((s) => {
     const root = s.x === rail;
     return root
-      ? `<text class="hint" x="${s.x + 84}" y="${s.y + 4}">Empty network. Choose an instruction or drag one here.</text>`
+      ? `<text class="hint" x="${s.x + 84}" y="${s.y + 4}">Empty network. Choose an instruction.</text>`
       : view.problems(s.id) ? `<circle class="gap" cx="${s.x + 37}" cy="${s.y}" r="10"/>` : '';
   });
   return `<svg class="rung" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
@@ -3814,8 +3880,96 @@ class ExerciseView {
 return { ExerciseView };
 })();
 
-// src/app/watch.js
+// src/app/lanes.js
 const module24 = (() => {
+// Draws recorded signals as lanes one below the other over the same time. Used
+// by the trace and by the guide.
+
+const { formatValue } = module2;
+const { esc } = module17;
+
+const AXIS = 24;
+const GAP = 8;
+const HIGH = { bit: 24, number: 54 };
+
+const seconds = (ms, step = 100) => `${(ms / 1000).toFixed(step >= 1000 ? 0 : step >= 100 ? 1 : step >= 10 ? 2 : 3)} s`;
+
+// Steps of 1, 2 or 5 that give about this many marks.
+function tickStep(span, marks) {
+  const raw = span / marks;
+  const base = 10 ** Math.floor(Math.log10(raw));
+  return base * [1, 2, 5, 10].find((f) => f * base >= raw * 0.999);
+}
+
+// The line of one signal as a path. Values hold until the next sample. More
+// samples than pixels are drawn as the range they cover in each pixel.
+function lanePath(times, values, from, to, x, y, width) {
+  const first = Math.max(0, times.findLastIndex((t) => t <= from));
+  let last = times.findIndex((t) => t > to);
+  if (last < 0) last = times.length;
+  if (first >= last) return '';
+  const n = (v) => Math.round(v * 10) / 10;
+  if (last - first > width * 2) {
+    let path = '';
+    for (let i = first; i < last;) {
+      const pixel = Math.floor(x(times[i]));
+      let [low, high] = [values[i], values[i]];
+      const begin = values[i];
+      let end = begin;
+      for (; i < last && Math.floor(x(times[i])) === pixel; i++) { end = values[i]; low = Math.min(low, end); high = Math.max(high, end); }
+      path += `${path ? 'L' : 'M'}${pixel} ${n(y(begin))}${low === high ? '' : `V${n(y(low))}V${n(y(high))}V${n(y(end))}`}`;
+    }
+    return path;
+  }
+  let path = `M${n(x(Math.max(from, times[first])))} ${n(y(values[first]))}`;
+  for (let i = first + 1; i < last; i++) if (values[i] !== values[i - 1]) path += `H${n(x(times[i]))}V${n(y(values[i]))}`;
+  return `${path}H${n(x(Math.min(to, times[last - 1])))}`;
+}
+
+// view: { from, to, zero, width }, where zero is the moment that counts as 0 s.
+// Returns the picture, its height without the axis, where the lanes begin and
+// end, and functions from a moment to its place and back.
+function laneChart({ signals, times, values }, { from, to, zero, width }) {
+  const narrow = width < 520;
+  const left = narrow ? 112 : 150;
+  const right = width - (narrow ? 72 : 92);
+  const x = (t) => left + ((t - from) / (to - from)) * (right - left);
+  const timeAt = (px) => (px < left || px > right ? null : from + ((px - left) / (right - left)) * (to - from));
+  let top = 13;
+  const lanes = signals.map((s, i) => {
+    const bit = s.type === 'Bool';
+    const height = bit ? HIGH.bit : HIGH.number;
+    let [low, high] = [0, 1];
+    if (!bit) { [low, high] = [Infinity, -Infinity]; for (const v of values[i]) { if (v < low) low = v; if (v > high) high = v; } }
+    const flat = low === high;
+    const base = top + height - 3;
+    const y = (v) => (flat ? top + height / 2 : base - ((v - low) / (high - low)) * (height - 6));
+    const lane = { name: s.name, type: s.type, top, height, low, high, flat, bit, y, base };
+    top += height + GAP;
+    return lane;
+  });
+  const step = tickStep(to - from, (right - left) / 80);
+  const ticks = [];
+  for (let k = Math.ceil((from - zero) / step - 1e-9); zero + k * step <= to + 1e-6; k++) ticks.push(k * step);
+  const svg = [`<svg width="${width}" height="${top + AXIS}" viewBox="0 0 ${width} ${top + AXIS}">`];
+  for (const t of ticks) svg.push(`<path class="tick" d="M${x(zero + t).toFixed(1)} 0V${top}"/><text class="time" x="${x(zero + t).toFixed(1)}" y="${top + 15}" text-anchor="middle">${seconds(t, step)}</text>`);
+  lanes.forEach((l, i) => {
+    const path = lanePath(times, values[i], from, to, x, l.y, right - left);
+    const range = l.bit || l.flat ? '' : `<text class="range" x="${left - 6}" y="${l.top + 11}" text-anchor="end">${formatValue(l.type, l.high)}</text><text class="range" x="${left - 6}" y="${l.base}" text-anchor="end">${formatValue(l.type, l.low)}</text>`;
+    const most = (l.bit ? 21 : 13) - (narrow ? 5 : 0);
+    const name = l.name.length > most ? `${l.name.slice(0, most - 1)}…` : l.name;
+    svg.push(`<path class="floor" d="M${left} ${l.base}H${right}"/>`);
+    if (l.bit && path) svg.push(`<path class="fill" d="${path}V${l.base}H${path.match(/^M([\d.]+)/)[1]}Z"/>`);
+    svg.push(`<text class="name" x="2" y="${l.top + l.height / 2 + 5}">${esc(name)}<title>${esc(l.name)}, ${l.type}</title></text>${range}<path class="line" d="${path}"/><text class="now" x="${right + 8}" y="${l.top + l.height / 2 + 5}" data-now="${i}"></text>`);
+  });
+  svg.push('<g class="over"></g></svg>');
+  return { svg: svg.join(''), top, x, timeAt };
+}
+return { seconds, tickStep, lanePath, laneChart };
+})();
+
+// src/app/watch.js
+const module25 = (() => {
 // The watch table: values from anywhere in the controller, changed once or,
 // for the terminals, forced.
 
@@ -3959,55 +4113,17 @@ return { operandList, WatchView };
 })();
 
 // src/app/trace.js
-const module25 = (() => {
+const module26 = (() => {
 // The signal trace: which signals to record, when, and the record as lanes one
 // below the other over the same time.
 
 const { formatValue } = module2;
 const { traceCsv } = module14;
 const { esc } = module17;
-const { operandList } = module24;
+const { laneChart, seconds } = module24;
+const { operandList } = module25;
 
-const LEFT = 150;
-const RIGHT = 92;
-const AXIS = 24;
-const GAP = 8;
-const HIGH = { bit: 24, number: 54 };
 const STATES = { waiting: 'Waiting for the trigger', triggered: 'Triggered, recording the rest', recording: 'Recording', done: 'Stopped' };
-
-const seconds = (ms, step = 100) => `${(ms / 1000).toFixed(step >= 1000 ? 0 : step >= 100 ? 1 : step >= 10 ? 2 : 3)} s`;
-
-// Steps of 1, 2 or 5 that give about this many marks.
-function tickStep(span, marks) {
-  const raw = span / marks;
-  const base = 10 ** Math.floor(Math.log10(raw));
-  return base * [1, 2, 5, 10].find((f) => f * base >= raw * 0.999);
-}
-
-// The line of one signal as a path. Values hold until the next sample. More
-// samples than pixels are drawn as the range they cover in each pixel.
-function lanePath(times, values, from, to, x, y, width) {
-  const first = Math.max(0, times.findLastIndex((t) => t <= from));
-  let last = times.findIndex((t) => t > to);
-  if (last < 0) last = times.length;
-  if (first >= last) return '';
-  const n = (v) => Math.round(v * 10) / 10;
-  if (last - first > width * 2) {
-    let path = '';
-    for (let i = first; i < last;) {
-      const pixel = Math.floor(x(times[i]));
-      let [low, high] = [values[i], values[i]];
-      const begin = values[i];
-      let end = begin;
-      for (; i < last && Math.floor(x(times[i])) === pixel; i++) { end = values[i]; low = Math.min(low, end); high = Math.max(high, end); }
-      path += `${path ? 'L' : 'M'}${pixel} ${n(y(begin))}${low === high ? '' : `V${n(y(low))}V${n(y(high))}V${n(y(end))}`}`;
-    }
-    return path;
-  }
-  let path = `M${n(x(Math.max(from, times[first])))} ${n(y(values[first]))}`;
-  for (let i = first + 1; i < last; i++) if (values[i] !== values[i - 1]) path += `H${n(x(times[i]))}V${n(y(values[i]))}`;
-  return `${path}H${n(x(Math.min(to, times[last - 1])))}`;
-}
 
 class TraceView {
   constructor(app, panel) {
@@ -4074,46 +4190,18 @@ class TraceView {
       this.geometry = null;
       return;
     }
-    const { signals, times, values, trigger } = this.record;
+    const { times, trigger } = this.record;
     const start = times[0];
     const end = Math.max(times.at(-1), start + 1);
     // While it records, the picture keeps its scale and fills up from the left.
     const whole = { from: start, to: tracer.running ? start + tracer.size * tracer.cycleMs : end };
     this.whole = whole;
     const { from, to } = this.window ?? whole;
-    const width = Math.max(420, (chart.clientWidth || 900) - 2);
-    const x = (t) => LEFT + ((t - from) / (to - from)) * (width - LEFT - RIGHT);
-    let top = 13;
-    const lanes = signals.map((s, i) => {
-      const bit = s.type === 'Bool';
-      const height = bit ? HIGH.bit : HIGH.number;
-      let [low, high] = [0, 1];
-      if (!bit) { [low, high] = [Infinity, -Infinity]; for (const v of values[i]) { if (v < low) low = v; if (v > high) high = v; } }
-      const flat = low === high;
-      const base = top + height - 3;
-      const y = (v) => (flat ? top + height / 2 : base - ((v - low) / (high - low)) * (height - 6));
-      const lane = { name: s.name, type: s.type, top, height, low, high, flat, bit, y, base };
-      top += height + GAP;
-      return lane;
-    });
+    const width = Math.max(320, (chart.clientWidth || 900) - 2);
     const zero = trigger === null ? start : times[trigger];
-    const step = tickStep(to - from, (width - LEFT - RIGHT) / 80);
-    const ticks = [];
-    for (let k = Math.ceil((from - zero) / step - 1e-9); zero + k * step <= to + 1e-6; k++) ticks.push(k * step);
-    const svg = [`<svg width="${width}" height="${top + AXIS}" viewBox="0 0 ${width} ${top + AXIS}">`];
-    for (const t of ticks) svg.push(`<path class="tick" d="M${x(zero + t).toFixed(1)} 0V${top}"/><text class="time" x="${x(zero + t).toFixed(1)}" y="${top + 15}" text-anchor="middle">${seconds(t, step)}</text>`);
-    lanes.forEach((l, i) => {
-      const path = lanePath(times, values[i], from, to, x, l.y, width - LEFT - RIGHT);
-      const range = l.bit || l.flat ? '' : `<text class="range" x="${LEFT - 6}" y="${l.top + 11}" text-anchor="end">${formatValue(l.type, l.high)}</text><text class="range" x="${LEFT - 6}" y="${l.base}" text-anchor="end">${formatValue(l.type, l.low)}</text>`;
-      const name = l.name.length > (l.bit ? 21 : 13) ? `${l.name.slice(0, l.bit ? 20 : 12)}…` : l.name;
-      svg.push(`<path class="floor" d="M${LEFT} ${l.base}H${width - RIGHT}"/>`);
-      if (l.bit && path) svg.push(`<path class="fill" d="${path}V${l.base}H${path.match(/^M([\d.]+)/)[1]}Z"/>`);
-      svg.push(`<text class="name" x="2" y="${l.top + l.height / 2 + 5}">${esc(name)}<title>${esc(l.name)}, ${l.type}</title></text>${range}<path class="line" d="${path}"/><text class="now" x="${width - RIGHT + 8}" y="${l.top + l.height / 2 + 5}" data-now="${i}"></text>`);
-    });
-    if (trigger !== null && zero >= from && zero <= to) svg.push(`<path class="trigger" d="M${x(zero).toFixed(1)} 0V${top}"/>`);
-    svg.push('<g id="traceCursor"></g></svg>');
-    chart.innerHTML = svg.join('');
-    this.geometry = { from, to, width, top, x, zero };
+    const { svg, top, x, timeAt } = laneChart(this.record, { from, to, zero, width });
+    chart.innerHTML = svg;
+    this.geometry = { from, to, top, x, timeAt, zero };
     this.nowTexts = [...chart.querySelectorAll('[data-now]')];
     this.drawCursor();
   }
@@ -4128,12 +4216,13 @@ class TraceView {
 
   drawCursor() {
     const { geometry: g } = this;
-    const group = this.panel.querySelector('#traceCursor');
+    const group = this.panel.querySelector('#chart .over');
     if (!g || !group) return;
     const { times, values, signals, trigger } = this.record;
     const inView = (t) => t >= g.from && t <= g.to;
     this.marks = this.marks.filter((t) => t >= times[0]);
     group.innerHTML = [
+      trigger !== null && inView(g.zero) ? `<path class="trigger" d="M${g.x(g.zero).toFixed(1)} 0V${g.top}"/>` : '',
       ...this.marks.map((t, i) => (inView(t) ? `<path class="mark" d="M${g.x(t).toFixed(1)} 0V${g.top}"/><text class="mark-name" x="${(g.x(t) + 4).toFixed(1)}" y="10">${'AB'[i]}</text>` : '')),
       this.at !== null && inView(this.at) ? `<path class="cursor" d="M${g.x(this.at).toFixed(1)} 0V${g.top}"/>` : '',
     ].join('');
@@ -4156,10 +4245,8 @@ class TraceView {
     const { geometry: g } = this;
     const svg = this.panel.querySelector('#chart svg');
     if (!g || !svg) return null;
-    const px = e.clientX - svg.getBoundingClientRect().left;
-    if (px < LEFT || px > g.width - RIGHT) return null;
-    const time = g.from + ((px - LEFT) / (g.width - LEFT - RIGHT)) * (g.to - g.from);
-    return this.record.times[this.sampleAt(time)];
+    const time = g.timeAt(e.clientX - svg.getBoundingClientRect().left);
+    return time === null ? null : this.record.times[this.sampleAt(time)];
   }
 
   hover(e) {
@@ -4247,11 +4334,11 @@ class TraceView {
     if (e.key === 'Escape') { this.marks = []; this.at = null; this.drawCursor(); }
   }
 }
-return { tickStep, lanePath, TraceView };
+return { TraceView };
 })();
 
 // src/app/dock.js
-const module26 = (() => {
+const module27 = (() => {
 // The area below the program: the selected element, messages, the tag table
 // and a look into the controller.
 
@@ -4263,8 +4350,8 @@ const { INPUTS, OUTPUTS } = module18;
 const { defineTag, renameInstance, renameTag, selected, tidyOperand } = module15;
 const { ExerciseView } = module23;
 const { esc } = module17;
-const { TraceView } = module25;
-const { WatchView } = module24;
+const { TraceView } = module26;
+const { WatchView } = module25;
 
 const FAMILIES = [['NO', 'NC', 'P', 'N'], ['COIL', 'NCOIL', 'S', 'R'], ['P_TRIG', 'N_TRIG'], ['SR', 'RS'], ['TON', 'TOF', 'TP', 'TONR'], ['CTU', 'CTD', 'CTUD'], ['ADD', 'SUB', 'MUL', 'DIV', 'MOD']];
 const TABS = [['element', 'Element'], ['messages', 'Messages'], ['tags', 'Tags'], ['watch', 'Watch'], ['trace', 'Trace'], ['cycle', 'Scan cycle'], ['exercises', 'Exercises']];
@@ -4277,7 +4364,7 @@ class Dock {
     this.tabs = tabs;
     this.panel = panel;
     this.tab = 'element';
-    this.closed = false;
+    this.closed = window.innerWidth <= 560;
     this.views = { watch: new WatchView(app, panel), trace: new TraceView(app, panel), exercises: new ExerciseView(app, panel) };
     tabs.addEventListener('click', (e) => {
       const button = e.target.closest('button');
@@ -4331,7 +4418,7 @@ class Dock {
     const { items, item } = this.current();
     if (!item) {
       return `<p>${items.length ? 'Several elements are selected. <b>Branch</b> puts a parallel way around them, <kbd>Del</kbd> removes them.' : 'Click an element to see what it does and to change it. Click a wire to choose where the next instruction goes.'}</p>
-        <ul class="keys"><li><kbd>C</kbd> normally open contact</li><li><kbd>X</kbd> normally closed contact</li><li><kbd>O</kbd> output coil</li><li><kbd>T</kbd> on-delay timer</li><li><kbd>B</kbd> parallel branch around the selection</li><li><kbd>V</kbd> output branch</li><li><kbd>N</kbd> new network</li><li><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> move, with <kbd>Shift</kbd> select more</li><li><kbd>Enter</kbd> edit the operand</li><li><kbd>Del</kbd> remove</li><li><kbd>Ctrl</kbd>+<kbd>C</kbd> <kbd>X</kbd> <kbd>V</kbd> copy, cut, paste</li><li><kbd>Ctrl</kbd>+<kbd>Z</kbd> <kbd>Y</kbd> undo, redo</li></ul>`;
+        <ul class="keys"><li><kbd>C</kbd> normally open contact</li><li><kbd>X</kbd> normally closed contact</li><li><kbd>O</kbd> output coil</li><li><kbd>T</kbd> on-delay timer</li><li><kbd>B</kbd> parallel branch around the selection</li><li><kbd>V</kbd> output branch</li><li><kbd>N</kbd> new network</li><li><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> move, with <kbd>Shift</kbd> select more</li><li><kbd>Enter</kbd> edit the operand</li><li><kbd>Del</kbd> remove</li><li><kbd>Ctrl</kbd>+<kbd>C</kbd> <kbd>X</kbd> <kbd>V</kbd> copy, cut, paste</li><li><kbd>Ctrl</kbd>+<kbd>Z</kbd> <kbd>Y</kbd> undo, redo</li><li><kbd>F1</kbd> guide</li></ul>`;
     }
     const def = INSTRUCTIONS[item.type];
     const family = FAMILIES.find((f) => f.includes(item.type));
@@ -4346,7 +4433,7 @@ class Dock {
       fields.push(`<label class="wide">${title} (${argType(item, a)}${a.optional ? ', optional' : ''})<input data-set="arg" data-name="${a.name}" value="${esc(item.args[a.name])}" spellcheck="false"></label>`);
     }
     const problems = app.compiled.messages.filter((m) => m.item === item.id);
-    return `<p><b>${esc(def.name)}</b>. ${esc(def.help)}</p>${problems.map((m) => this.message(m)).join('')}<div class="fields">${fields.join('')}</div>`;
+    return `<p><b>${esc(def.name)}</b>. ${esc(def.help)} <button class="link" data-guide="i-${item.type}">Example and timing</button></p>${problems.map((m) => this.message(m)).join('')}<div class="fields">${fields.join('')}</div>`;
   }
 
   // ---- messages
@@ -4456,6 +4543,7 @@ class Dock {
     if (this.view) { this.view.click(button, e); return; }
     if (!button) return;
     const messages = this.shown;
+    if (button.dataset.guide) app.guide.open(button.dataset.guide);
     if (button.dataset.go) app.goTo(messages[Number(button.dataset.go)]);
     if (button.dataset.define) {
       const m = messages[Number(button.dataset.define)];
@@ -4525,7 +4613,7 @@ return { Dock };
 })();
 
 // src/app/typing.js
-const module27 = (() => {
+const module28 = (() => {
 // The text box that opens on an operand in the drawing, with suggestions.
 
 const { INSTRUCTIONS, argType } = module1;
@@ -4679,7 +4767,7 @@ return { Typing };
 })();
 
 // src/app/editor.js
-const module28 = (() => {
+const module29 = (() => {
 // The program area: draws the open block and turns clicks, drags and keys
 // into changes.
 
@@ -4689,7 +4777,7 @@ const { resolveOperand } = module3;
 const { between, branch, copy, insert, outputBranch, paste, remove, renewInstances, selected, step } = module15;
 const { drawNetwork, esc, liveParts, paint } = module17;
 const { layoutNetwork } = module16;
-const { Typing } = module27;
+const { Typing } = module28;
 
 const LETTERS = { c: 'NO', x: 'NC', o: 'COIL', t: 'TON' };
 
@@ -5083,8 +5171,592 @@ class Editor {
 return { Editor };
 })();
 
+// src/core/guide.js
+const module30 = (() => {
+// Small programs for the guide: one for every instruction, and patterns that
+// come up again and again. Each has a script of inputs. The pictures in the
+// guide are the record of a run on the simulated controller.
+
+const { compile } = module6;
+const { Cpu } = module10;
+const { parseAddress } = module3;
+const { newFc, newProject } = module5;
+const { network, or, out } = module11;
+const { Trace } = module14;
+
+const BUTTON = { mode: 'button', nc: false };
+const BREAK = { mode: 'button', nc: true };
+const SWITCH = { mode: 'switch', nc: false };
+
+// ---- running a demonstration
+
+const typeOf = (address) => (parseAddress(address).size === 'X' ? 'Bool' : 'Int');
+
+function demoProject(demo) {
+  const p = newProject(demo.title);
+  p.about = `${demo.say}\n\nFrom the guide. Operate the inputs at the right to try it.`;
+  p.tags = demo.tags.map(([name, address, wire, type]) => ({ name, address, type: type ?? typeOf(address), comment: wire?.nc ? 'Break contact: 1 at rest' : '' }));
+  p.io = Object.fromEntries(demo.tags.filter(([, , wire]) => wire).map(([, address, wire]) => [address.slice(2), { ...wire }]));
+  p.blocks[0].networks = demo.networks.map(([title, rung, comment = '']) => network(rung, title, comment));
+  if (demo.fc) {
+    const fc = newFc(p);
+    fc.name = demo.fc.name;
+    fc.networks = demo.fc.networks.map(([title, rung]) => network(rung, title));
+  }
+  p.trace = { ...p.trace, signals: demo.signals ?? demo.tags.map(([name]) => name), seconds: Math.max(1, demo.seconds) };
+  return p;
+}
+
+// Steps are [seconds, input, value], or [seconds, input, value, until, value]
+// for an analog value that moves.
+function runDemo(demo) {
+  const project = demoProject(demo);
+  const { program } = compile(project);
+  const scans = Math.round((demo.seconds * 1000) / project.cycleMs);
+  const at = Object.fromEntries(demo.tags.map(([name, address]) => [name, parseAddress(address)]));
+  const put = (cpu, name, value) => {
+    const { size, byte, bit } = at[name];
+    if (size === 'X') cpu.setInput(byte, bit, Boolean(value)); else cpu.setAnalog((byte - 64) / 2, value);
+  };
+  const start = () => {
+    const cpu = new Cpu();
+    cpu.download(program);
+    for (const [name, , wire] of demo.tags) if (wire?.nc) put(cpu, name, 1);
+    cpu.run();
+    return cpu;
+  };
+  const scan = (cpu) => {
+    const now = cpu.time / 1000;
+    for (const [from, name, value, until, end] of demo.steps) {
+      if (now < from) continue;
+      put(cpu, name, until === undefined ? value : value + (end - value) * Math.min(1, (now - from) / (until - from)));
+    }
+    cpu.scan();
+  };
+  const cpu = start();
+  const { trace } = Trace.start({ ...project.trace, seconds: demo.seconds }, project, cpu);
+  for (let i = 0; i < scans; i++) { scan(cpu); trace.sample(cpu); }
+  // The controller as it was after scan n, found by running up to there again.
+  let last = null;
+  const cpuAt = (n) => {
+    if (!last || last.scanCount > n + 1) last = start();
+    while (last.scanCount <= n) scan(last);
+    return last;
+  };
+  return { project, record: trace.data(), cpuAt };
+}
+
+// ---- the scripts
+
+const press = (name, ...times) => times.flatMap(([from, to]) => [[from, name, 1], [to, name, 0]]);
+const pulses = (name, from, count, every = 0.6) => press(name, ...Array.from({ length: count }, (_, i) => [from + i * every, from + i * every + every / 2]));
+const cmp = (op, IN1, IN2) => ['CMP', { op, IN1, IN2 }];
+const LAMP = ['Lamp', '%Q0.0'];
+const LEVEL = ['Level', '%IW64'];
+
+const timer = (type, say, steps, more = []) => ({
+  title: `${type} timer`, say, seconds: 8, steps, tags: [['Switch', '%I0.0', SWITCH], ...more, LAMP],
+  networks: [['Timer', [['NO', 'Switch'], [type, { instance: 'Delay', ...(more.length ? { R: 'Reset' } : {}), PT: 'T#2s' }], ['COIL', 'Lamp']]]],
+  signals: ['Switch', ...more.map(([name]) => name), 'Delay.ET', 'Lamp'],
+});
+const flipFlop = (type, first, say) => ({
+  title: `${type} flip-flop`, say, seconds: 6, tags: [['Set', '%I0.0', SWITCH], ['Reset', '%I0.1', SWITCH], LAMP],
+  networks: [['Flip-flop', [['NO', first ? 'Set' : 'Reset'], [type, first ? { operand: 'Lamp', R1: 'Reset' } : { operand: 'Lamp', S1: 'Set' }]]]],
+  steps: [...press('Set', [0.5, 1], [3, 5]), ...press('Reset', [2, 2.5], [3.7, 4.4])],
+});
+const edgeOf = (type, say) => ({
+  title: `${type} edge`, say, seconds: 0.3, tags: [['Button', '%I0.0', BUTTON], ['Pulse', '%Q0.0'], ['Edge memory', '%M10.0']], signals: ['Button', 'Edge memory', 'Pulse'],
+  networks: [['Edge', [[type, { operand: 'Button', edge: 'Edge memory' }], ['COIL', 'Pulse']]]], steps: press('Button', [0.08, 0.2]),
+});
+const powerEdge = (type, say) => ({
+  title: `${type} edge`, say, seconds: 0.3, tags: [['Key', '%I0.0', SWITCH], ['Button', '%I0.1', BUTTON], ['Pulse', '%Q0.0'], ['Edge memory', '%M10.0']], signals: ['Key', 'Button', 'Pulse'],
+  networks: [['Edge', [['NO', 'Key'], ['NO', 'Button'], [type, { edge: 'Edge memory' }], ['COIL', 'Pulse']]]], steps: [...press('Key', [0.04, 0.26]), ...press('Button', [0.1, 0.2])],
+});
+const setAndReset = (title, say) => ({
+  title, say, seconds: 5, tags: [['On button', '%I0.0', BUTTON], ['Off button', '%I0.1', BUTTON], LAMP],
+  networks: [['On', [['NO', 'On button'], ['S', 'Lamp']]], ['Off', [['NO', 'Off button'], ['R', 'Lamp']]]],
+  steps: [...press('On button', [0.6, 1], [3.2, 3.6]), ...press('Off button', [2.2, 2.6])],
+});
+const boxes = (title, say) => ({
+  title, say, seconds: 7, tags: [['Part', '%I0.0', BUTTON], ['Parts', '%MW20'], ['Full boxes', '%MW22'], ['Loose parts', '%MW24']],
+  networks: [
+    ['Count the parts', [['NO', 'Part'], ['CTU', { instance: 'Counter', PV: '100', CV: 'Parts' }]]],
+    ['Four parts fill a box', [['DIV', { IN1: 'Parts', IN2: '4', OUT: 'Full boxes' }], ['MOD', { IN1: 'Parts', IN2: '4', OUT: 'Loose parts' }]]],
+  ],
+  steps: pulses('Part', 0.4, 10),
+});
+const scaling = (title, say) => ({
+  title, say, seconds: 6, tags: [LEVEL, ['Share', '%MD20', null, 'Real'], ['Percent', '%MD24', null, 'Real']],
+  networks: [['Raw value to percent', [['NORM_X', { dataType: 'Int', MIN: '0', VALUE: 'Level', MAX: '27648', OUT: 'Share' }], ['SCALE_X', { dataType: 'Real', MIN: '0.0', VALUE: 'Share', MAX: '100.0', OUT: 'Percent' }]]]],
+  steps: [[0.5, 'Level', 0, 3, 27648], [4, 'Level', 27648, 5, 13824]],
+});
+
+const DEMOS = {
+  NO: { title: 'Normally open contact', say: 'The lamp is on as long as the switch gives 1.', seconds: 5, tags: [['Switch', '%I0.0', SWITCH], LAMP],
+    networks: [['Contact', [['NO', 'Switch'], ['COIL', 'Lamp']]]], steps: press('Switch', [1, 2.5], [3.5, 4.2]) },
+  NC: { title: 'Normally closed contact', say: 'The lamp is on as long as the switch gives 0. It says nothing about how the switch is built, only about which signal passes.', seconds: 5, tags: [['Switch', '%I0.0', SWITCH], LAMP],
+    networks: [['Contact', [['NC', 'Switch'], ['COIL', 'Lamp']]]], steps: press('Switch', [1, 2.5], [3.5, 4.2]) },
+  NOT: { title: 'Invert the power', say: 'The lamp is on unless both switches are closed. NOT turns round what the whole rung in front of it gives, not one bit.', seconds: 6, tags: [['Switch A', '%I0.0', SWITCH], ['Switch B', '%I0.1', SWITCH], LAMP],
+    networks: [['Not both', [['NO', 'Switch A'], ['NO', 'Switch B'], ['NOT'], ['COIL', 'Lamp']]]], steps: [...press('Switch A', [1, 4]), ...press('Switch B', [2, 5])] },
+  P: edgeOf('P', 'However long the button is held, the pulse is 1 for one scan, here 10 ms. The edge memory follows the button one instruction later, and that difference is the edge.'),
+  N: edgeOf('N', 'The pulse comes when the button is let go, again for a single scan.'),
+  P_TRIG: powerEdge('P_TRIG', 'The pulse comes when the whole condition in front of the box becomes true: key and button together.'),
+  N_TRIG: powerEdge('N_TRIG', 'The pulse comes when the condition in front of the box ends, no matter which of the two contacts ends it.'),
+  COIL: { title: 'Output coil', say: 'The coil writes 1 or 0 in every scan. That is why a bit should have only one coil.', seconds: 6, tags: [['Button A', '%I0.0', BUTTON], ['Button B', '%I0.1', BUTTON], LAMP],
+    networks: [['Either button', [or([['NO', 'Button A']], [['NO', 'Button B']]), ['COIL', 'Lamp']]]], steps: [...press('Button A', [1, 3]), ...press('Button B', [2.3, 4.5])] },
+  NCOIL: { title: 'Negated output coil', say: 'The lamp shows the opposite of the rung.', seconds: 5, tags: [['Guard closed', '%I0.0', SWITCH], ['Lamp open', '%Q0.0']],
+    networks: [['Lamp while the guard is open', [['NO', 'Guard closed'], ['NCOIL', 'Lamp open']]]], steps: press('Guard closed', [1, 3.5]) },
+  S: setAndReset('Set', 'A short press is enough: the bit keeps its 1 until something resets it. If both buttons are pressed, the lower network wins, because it writes last.'),
+  R: setAndReset('Reset', 'Reset only ever writes 0. Without power it leaves the bit alone.'),
+  SR: flipFlop('SR', true, 'Compare the time in which both are on: reset wins here. This is the usual choice for motors.'),
+  RS: flipFlop('RS', false, 'Compare the time in which both are on: set wins here. This is the usual choice for alarms, which must not get lost.'),
+
+  TON: timer('TON', 'The first time the switch is on is too short, so nothing happens. The second time the lamp comes on two seconds later.', press('Switch', [0.5, 1.7], [3, 7])),
+  TOF: timer('TOF', 'The lamp comes on at once and stays on for two seconds after the switch. Closing the switch again in time starts the wait over.', press('Switch', [0.5, 1.5], [2.7, 4])),
+  TP: timer('TP', 'Each edge gives a pulse of two seconds, whether the switch is on for a shorter or a longer time.', press('Switch', [0.5, 1], [3.5, 7])),
+  TONR: timer('TONR', 'The time adds up over both periods. The lamp stays on until the reset.', [...press('Switch', [0.5, 1.7], [3, 5]), ...press('Reset', [6, 6.4])], [['Reset', '%I0.1', BUTTON]]),
+
+  CTU: { title: 'Count up', say: 'Q comes on with the third part and stays on while more parts arrive. The reset sets the value back to 0.', seconds: 6.5, tags: [['Part', '%I0.0', BUTTON], ['Reset', '%I0.1', BUTTON], ['Three parts', '%Q0.0']],
+    networks: [['Count', [['NO', 'Part'], ['CTU', { instance: 'Counter', R: 'Reset', PV: '3' }], ['COIL', 'Three parts']]]], signals: ['Part', 'Reset', 'Counter.CV', 'Three parts'],
+    steps: [...pulses('Part', 0.5, 5), ...press('Reset', [4.2, 4.6]), ...pulses('Part', 5.2, 2)] },
+  CTD: { title: 'Count down', say: 'LD loads the start value. Q comes on when it has been counted down to 0, for example when a magazine is empty.', seconds: 6.5, tags: [['Taken', '%I0.0', BUTTON], ['Refilled', '%I0.1', BUTTON], ['Empty', '%Q0.0']],
+    networks: [['Magazine with 3 parts', [['NO', 'Taken'], ['CTD', { instance: 'Counter', LD: 'Refilled', PV: '3' }], ['COIL', 'Empty']]]], signals: ['Taken', 'Refilled', 'Counter.CV', 'Empty'],
+    steps: [...press('Refilled', [0.4, 0.8]), ...pulses('Taken', 1.2, 4), ...press('Refilled', [4.4, 4.8]), ...pulses('Taken', 5.4, 1)] },
+  CTUD: { title: 'Count up and down', say: 'One value, counted in both directions. QU says that the car park is full, QD that it is empty.', seconds: 7.5, tags: [['Car in', '%I0.0', BUTTON], ['Car out', '%I0.1', BUTTON], ['Full', '%Q0.0'], ['Empty', '%Q0.1']],
+    networks: [['Car park with 3 places', [['NO', 'Car in'], ['CTUD', { instance: 'Cars', CD: 'Car out', PV: '3', QD: 'Empty' }], ['COIL', 'Full']]]], signals: ['Car in', 'Car out', 'Cars.CV', 'Full', 'Empty'],
+    steps: [...pulses('Car in', 0.6, 3), ...pulses('Car out', 3.6, 3), ...pulses('Car in', 6.2, 1)] },
+
+  CMP: { title: 'Compare', say: 'The contact passes power while the level is at least 15000. With a level that trembles around the limit the lamp would flicker: see Switching with a gap among the patterns.', seconds: 6, tags: [LEVEL, LAMP],
+    networks: [['High level', [cmp('>=', 'Level', '15000'), ['COIL', 'Lamp']]]], steps: [[0.5, 'Level', 2000, 3, 24000], [3.5, 'Level', 24000, 5.5, 5000]] },
+  IN_RANGE: { title: 'Value within limits', say: 'The lamp is on while the level lies between the two limits. Two comparisons one after the other would do the same.', seconds: 6, tags: [LEVEL, ['Level good', '%Q0.0']],
+    networks: [['Good level', [['IN_RANGE', { MIN: '8000', VAL: 'Level', MAX: '16000' }], ['COIL', 'Level good']]]], steps: [[0.5, 'Level', 0, 3, 24000], [3.5, 'Level', 24000, 5.5, 0]] },
+
+  MOVE: { title: 'Copy a value', say: 'Two boxes choose between two values. A MOVE without power writes nothing, so a single box would leave the last value in place for ever.', seconds: 5, tags: [['Fast', '%I0.0', SWITCH], ['Speed', '%MW20']],
+    networks: [['Fast', [['NO', 'Fast'], ['MOVE', { IN: '1500', OUT: 'Speed' }]]], ['Slow', [['NC', 'Fast'], ['MOVE', { IN: '400', OUT: 'Speed' }]]]], steps: press('Fast', [1, 3]) },
+  ADD: { title: 'Add', say: 'The edge contact is the important part: without it the box would add 5 in every scan, a hundred times in a second.', seconds: 5, tags: [['Button', '%I0.0', BUTTON], ['Total', '%MW20'], ['Edge memory', '%M10.0']], signals: ['Button', 'Total'],
+    networks: [['Five more for each press', [['P', { operand: 'Button', edge: 'Edge memory' }], ['ADD', { IN1: 'Total', IN2: '5', OUT: 'Total' }]]]], steps: pulses('Button', 0.5, 4, 1.1) },
+  SUB: { title: 'Subtract', say: 'A box directly at the rail works in every scan, so the net weight always fits the gross weight. It may become negative.', seconds: 5, tags: [['Gross', '%IW64'], ['Net', '%MW20']],
+    networks: [['Without the empty container', [['SUB', { IN1: 'Gross', IN2: '2000', OUT: 'Net' }]]]], steps: [[0.5, 'Gross', 0, 2.5, 9000], [3.5, 'Gross', 9000, 4, 2000]] },
+  MUL: { title: 'Multiply', say: 'Int ends at 32767. If the product may be larger, choose DInt on the box and give OUT a tag of type DInt.', seconds: 5, tags: [['Crate', '%I0.0', BUTTON], ['Crates', '%MW20'], ['Bottles', '%MW22']],
+    networks: [['Count the crates', [['NO', 'Crate'], ['CTU', { instance: 'Counter', PV: '100', CV: 'Crates' }]]], ['24 bottles in each', [['MUL', { IN1: 'Crates', IN2: '24', OUT: 'Bottles' }]]]], steps: pulses('Crate', 0.5, 6) },
+  DIV: boxes('Divide', 'Whole numbers drop what is left over: 7 parts give 1 full box.'),
+  MOD: boxes('Remainder of a division', 'The remainder is what DIV drops: with 7 parts, 3 lie loose. It goes round in a circle, which is useful for taking turns.'),
+  NORM_X: scaling('Range to 0.0 to 1.0', 'An analog input gives 0 to 27648. NORM_X turns this into a share between 0.0 and 1.0.'),
+  SCALE_X: scaling('0.0 to 1.0 to a range', 'SCALE_X turns the share into the unit that people use, here percent. Both boxes together are the usual way to read an analog sensor.'),
+
+  CALL: { title: 'Call a function', say: 'While the function is not called its networks do not run. The lamp keeps the state it had last, and the button does nothing.', seconds: 6, tags: [['Enable', '%I0.0', SWITCH], ['Button', '%I0.1', BUTTON], LAMP],
+    networks: [['Call the function', [['NO', 'Enable'], ['CALL', { fc: 'FC1' }]]]], fc: { name: 'Lamp control', networks: [['Lamp', [['NO', 'Button'], ['COIL', 'Lamp']]]] },
+    steps: [...press('Enable', [0.5, 3], [5, 5.8]), ...press('Button', [1, 1.6], [2.4, 4.2])] },
+};
+
+const PATTERNS = [
+  { id: 'seal-in', title: 'Start and stop with two buttons', say: 'A contact of the motor lies parallel to Start and keeps the rung alive after the button is let go. Stop is a break contact, so it gives 1 at rest and a broken wire stops the motor. Since Stop lies behind the branch, it wins over Start.', seconds: 6,
+    tags: [['Start', '%I0.0', BUTTON], ['Stop', '%I0.1', BREAK], ['Motor', '%Q0.0']],
+    networks: [['Motor', [or([['NO', 'Start']], [['NO', 'Motor']]), ['NO', 'Stop'], ['COIL', 'Motor']]]],
+    steps: [...press('Start', [0.6, 1], [4, 4.8]), [2.5, 'Stop', 0], [2.9, 'Stop', 1], [4.4, 'Stop', 0], [5.2, 'Stop', 1]] },
+  { id: 'directions', title: 'Two directions that lock each other out', say: 'Each rung contains the closed contact of the other output, so both contactors can never be on together. On a real machine the contactors are also interlocked by wire, because a contactor can stick.', seconds: 7,
+    tags: [['Up button', '%I0.0', BUTTON], ['Down button', '%I0.1', BUTTON], ['Stop', '%I0.2', BREAK], ['Motor up', '%Q0.0'], ['Motor down', '%Q0.1']],
+    networks: [
+      ['Up', [or([['NO', 'Up button']], [['NO', 'Motor up']]), ['NO', 'Stop'], ['NC', 'Motor down'], ['COIL', 'Motor up']]],
+      ['Down', [or([['NO', 'Down button']], [['NO', 'Motor down']]), ['NO', 'Stop'], ['NC', 'Motor up'], ['COIL', 'Motor down']]],
+    ],
+    steps: [...press('Up button', [0.6, 1]), ...press('Down button', [1.8, 2.2], [4, 4.4]), [3, 'Stop', 0], [3.4, 'Stop', 1], [5.8, 'Stop', 0], [6.2, 'Stop', 1]] },
+  { id: 'toggle', title: 'One button for on and off', say: 'The first network makes one scan out of the press. The second passes either "pressed now and it was off" or "not pressed now and it was on". Without the edge the light would change in every scan.', seconds: 6,
+    tags: [['Button', '%I0.0', BUTTON], ['Light', '%Q0.0'], ['Pressed', '%M10.0'], ['Edge memory', '%M10.1']], signals: ['Button', 'Light'],
+    networks: [
+      ['One scan for each press', [['P', { operand: 'Button', edge: 'Edge memory' }], ['COIL', 'Pressed']]],
+      ['Change the light', [or([['NO', 'Pressed'], ['NC', 'Light']], [['NC', 'Pressed'], ['NO', 'Light']]), ['COIL', 'Light']]],
+    ],
+    steps: press('Button', [0.6, 1], [2, 2.7], [3.6, 3.8], [4.8, 5.4]) },
+  { id: 'flash', title: 'Flashing with two timers', say: 'Each timer starts the other one, so the time on and the time off can be chosen freely. If any even rhythm will do, the clock bits in %MB0 are shorter: %M0.5 flashes once a second.', seconds: 7,
+    tags: [['Fault', '%I0.0', SWITCH], LAMP],
+    networks: [
+      ['Time off', [['NO', 'Fault'], ['NC', 'On time.Q'], ['TON', { instance: 'Off time', PT: 'T#400ms' }], ['COIL', 'Lamp']]],
+      ['Time on', [['NO', 'Off time.Q'], ['TON', { instance: 'On time', PT: 'T#800ms' }]]],
+    ],
+    signals: ['Fault', 'Off time.ET', 'On time.ET', 'Lamp'], steps: press('Fault', [0.5, 6]) },
+  { id: 'steps', title: 'A sequence of steps', say: 'Each step has a bit, and exactly one is on. A rung for each change reads: we are in this step and its condition is met, so set the next step and reset this one. The outputs come at the end and only look at the steps. The first scan switches on the first step.', seconds: 8,
+    tags: [['Start', '%I0.0', BUTTON], ['Tank full', '%I0.1', SWITCH], ['Waiting', '%M10.0'], ['Filling', '%M10.1'], ['Mixing', '%M10.2'], ['Valve', '%Q0.0'], ['Mixer', '%Q0.1']],
+    networks: [
+      ['First scan', [['NO', '%M1.0'], ['S', 'Waiting']]],
+      ['Waiting to Filling', [['NO', 'Waiting'], ['NO', 'Start'], out([['S', 'Filling']], [['R', 'Waiting']])]],
+      ['Filling to Mixing', [['NO', 'Filling'], ['NO', 'Tank full'], out([['S', 'Mixing']], [['R', 'Filling']])]],
+      ['Mixing to Waiting, after two seconds', [['NO', 'Mixing'], ['TON', { instance: 'Mixing time', PT: 'T#2s' }], out([['S', 'Waiting']], [['R', 'Mixing']])]],
+      ['Valve', [['NO', 'Filling'], ['COIL', 'Valve']]],
+      ['Mixer', [['NO', 'Mixing'], ['COIL', 'Mixer']]],
+    ],
+    steps: [...press('Start', [0.8, 1.1], [6.5, 6.8]), ...press('Tank full', [3, 5.6])] },
+  { id: 'gap', title: 'Switching with a gap', say: 'The heater goes on below 9000 and off above 15000. Between the two limits it stays as it is, so it does not flicker when the value trembles.', seconds: 8,
+    tags: [['Temperature', '%IW64'], ['Heater', '%Q0.0']],
+    networks: [['Too cold', [cmp('<', 'Temperature', '9000'), ['S', 'Heater']]], ['Warm enough', [cmp('>', 'Temperature', '15000'), ['R', 'Heater']]]],
+    steps: [[0, 'Temperature', 6000, 3, 17000], [3, 'Temperature', 17000, 6, 7000], [6, 'Temperature', 7000, 7.5, 14000]] },
+  { id: 'alarm', title: 'An alarm that waits for somebody', say: 'A short fault is remembered. The acknowledgement works only after the fault has gone, so an alarm cannot be switched off while its cause is still there.', seconds: 7,
+    tags: [['Fault', '%I0.0', SWITCH], ['Acknowledge', '%I0.1', BUTTON], ['Alarm', '%Q0.0']],
+    networks: [['Alarm', [['NO', 'Fault'], ['S', 'Alarm']]], ['Acknowledge', [['NO', 'Acknowledge'], ['NC', 'Fault'], ['R', 'Alarm']]]],
+    steps: [...press('Fault', [0.8, 1.2], [4, 6]), ...press('Acknowledge', [2.5, 2.9], [4.8, 5.2], [6.4, 6.7])] },
+];
+return { demoProject, runDemo, DEMOS, PATTERNS };
+})();
+
+// src/app/pages.js
+const module31 = (() => {
+// The texts of the guide. A link to another page is a button with data-page.
+
+const to = (page, text) => `<button class="link" data-page="${page}">${text}</button>`;
+const keys = (...rows) => `<table class="key-table">${rows.map(([k, text]) => `<tr><td>${k.split(' ').map((x) => (x === 'or' || x === '+' ? x : `<kbd>${x}</kbd>`)).join(' ')}</td><td>${text}</td></tr>`).join('')}</table>`;
+const table = (head, ...rows) => `<div class="wide"><table class="facts"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+
+const START = [
+  { id: 'first', title: 'First steps', html: `
+    <p>The page has three parts: the instructions at the left, your program in the middle, and the controller with its inputs and outputs at the right. Below the program there is an area with tabs. On a small screen the three parts are behind the buttons Project, Program and Controller.</p>
+    <h2>A lamp that comes on after three seconds</h2>
+    <ol>
+      <li>Press <b>New</b>. There is one empty network.</li>
+      <li>Press <kbd>C</kbd> for a contact, type <code>Switch</code> and press <kbd>Enter</kbd>. The tag does not exist yet, so the page defines it and gives it the next free input.</li>
+      <li>Press <kbd>T</kbd> for a timer, type <code>3s</code> and press <kbd>Enter</kbd>.</li>
+      <li>Press <kbd>O</kbd> for a coil, type <code>Lamp</code> and press <kbd>Enter</kbd>.</li>
+      <li>Press <b>Load and run</b>. Until then the controller does not know your program.</li>
+      <li>Close the switch at the right. The green line shows how far the power gets, and the timer counts.</li>
+    </ol>
+    <h2>Where to go from here</h2>
+    <ul>
+      <li>Open one of the <b>Examples</b>. Each says what to try.</li>
+      <li>Choose a task in the <b>Exercises</b> tab. ${to('machines', 'Machines and exercises')} explains how the check works.</li>
+      <li>Read ${to('scan', 'The scan cycle')}. Most surprises in a ladder program come from it.</li>
+    </ul>` },
+  { id: 'editor', title: 'Drawing a program', html: `
+    <p>Click a wire to choose a place, then an instruction. You can also drag an instruction to its place. A click on an element selects it, a click on its operand opens the operand.</p>
+    <h2>Operands</h2>
+    <p>Type a tag name, an address such as <code>%I0.3</code>, or a constant. While you type, a list shows the tags that fit. A new name can be defined there and then. All tags are in the <b>Tags</b> tab, where a tag is renamed everywhere at once.</p>
+    <h2>Branches</h2>
+    <p>Select one or more elements and press <b>Branch</b>: an empty path appears around them, and power gets through if either path lets it. <b>Output branch</b> splits the rung toward a second coil or box.</p>
+    <h2>Networks and blocks</h2>
+    <p>Keep to one thought per network and give it a title. A larger program is split into functions: <b>New function</b> at the left makes one, and a ${to('i-CALL', 'CALL')} box runs it.</p>
+    <h2>Keys</h2>
+    ${keys(['C or X', 'Contact, normally open or normally closed'], ['O', 'Output coil'], ['T', 'On-delay timer'], ['B', 'Branch around the selection'], ['V', 'Output branch'], ['N', 'New network'], ['Enter', 'Edit the operand'], ['Del', 'Remove the selection'], ['← → ↑ ↓', 'Move, with Shift select more'], ['Ctrl + C or X or V', 'Copy, cut, paste'], ['Ctrl + Z or Y', 'Undo, redo'], ['Ctrl + S', 'Save the project as a file'], ['F1', 'This guide, at the selected element'])}` },
+  { id: 'scan', title: 'The scan cycle', html: `
+    <p>A controller does not watch its inputs all the time. It works in scans, over and over:</p>
+    <ol>
+      <li>Read all input terminals and keep a copy, the process image of the inputs.</li>
+      <li>Work through the program once, network by network from the top.</li>
+      <li>Write the process image of the outputs to the output terminals.</li>
+    </ol>
+    <h2>What follows from it</h2>
+    <ul>
+      <li>An input cannot change in the middle of a scan. Every network sees the same value.</li>
+      <li>If two coils write the same output, only the lower one counts. The page warns about it.</li>
+      <li>A bit that is set in network 5 is seen by network 6 in the same scan, but by network 2 only in the next one.</li>
+      <li>A box without a condition works in every scan. Adding 1 that way gives a hundred more each second. Use an ${to('i-P', 'edge')} for "once per press".</li>
+      <li>A signal shorter than a scan can be missed.</li>
+    </ul>
+    <h2>See it for yourself</h2>
+    <p>Press <b>Hold</b> at the right, then <b>Next network</b>. The <b>Scan cycle</b> tab shows the terminals beside the process image, and marks where they differ.</p>
+    <h2>STOP and RUN</h2>
+    <p>In STOP no scan runs and all outputs are off. Going to RUN clears bit memory, timers and counters, runs the startup block OB100 once if there is one, and begins with the scans. Bytes that you make retentive in the <b>Scan cycle</b> tab keep their values.</p>
+    <h2>Ready-made bits</h2>
+    ${table(['Bit', 'Meaning'], ['<code>%M1.0</code>', 'On in the first scan only'], ['<code>%M1.2</code>', 'Always on'], ['<code>%M1.3</code>', 'Always off'], ['<code>%M0.5</code>', 'Clock: on and off once a second'], ['<code>%M0.0</code> to <code>%M0.7</code>', 'Clocks with periods of 0.1, 0.2, 0.4, 0.5, 0.8, 1, 1.6 and 2 seconds'])}
+    <p>They can be switched off in the <b>Scan cycle</b> tab. While they are on, do not use %MB0 and %MB1 for anything else.</p>` },
+  { id: 'values', title: 'Addresses and values', html: `
+    <h2>Addresses</h2>
+    <p>The letter is the area: I for inputs, Q for outputs, M for bit memory. Then comes the size, and the number of the byte.</p>
+    ${table(['Address', 'Is', 'Data types'], ['<code>%M10.3</code>', 'Bit 3 of byte 10', 'Bool'], ['<code>%MB10</code>', 'Byte 10', 'Byte'], ['<code>%MW10</code>', 'Bytes 10 and 11', 'Int, Word'], ['<code>%MD10</code>', 'Bytes 10 to 13', 'DInt, DWord, Real, Time'])}
+    <p>So %MW10 and %MW11 share a byte, and writing one damages the other. Count words in twos and double words in fours. The page warns about tags that overlap.</p>
+    <h2>Terminals of this controller</h2>
+    ${table(['Address', 'Is'], ['<code>%I0.0</code> to <code>%I1.5</code>', '14 digital inputs'], ['<code>%Q0.0</code> to <code>%Q1.1</code>', '10 digital outputs'], ['<code>%IW64</code>, <code>%IW66</code>', 'Two analog inputs, 0 to 27648 for 0 to 10 V'], ['<code>%QW80</code>', 'One analog output, 0 to 27648'])}
+    <h2>Data types</h2>
+    ${table(['Type', 'Holds', 'Written as'], ['Bool', '0 or 1', '<code>TRUE</code>, <code>FALSE</code>'], ['Int', '-32768 to 32767', '<code>1500</code>'], ['DInt', 'about -2.1 to 2.1 thousand million', '<code>100000</code>'], ['Real', 'numbers with a fraction, about 7 digits', '<code>2.5</code>'], ['Time', 'up to about 24 days', '<code>T#1m30s</code>, <code>T#250ms</code>'], ['Byte, Word, DWord', 'patterns of 8, 16 or 32 bits', '<code>16#FF</code>, <code>2#1010</code>'])}
+    <p>Dividing whole numbers drops the fraction: 7 / 2 is 3. Choose Real on the box if the fraction matters.</p>
+    <h2>Values of timers and counters</h2>
+    <p>Each timer and counter has a name, and its values can be used anywhere: <code>Delay.Q</code>, <code>Delay.ET</code>, <code>Counter.CV</code>, <code>Counter.QU</code>.</p>` },
+  { id: 'inputs', title: 'Buttons and broken wires', html: `
+    <p>A symbol in the program and a contact in the field are two different things, and mixing them up is the most common mistake for beginners.</p>
+    <ul>
+      <li>A <b>make contact</b> gives 1 when it is operated.</li>
+      <li>A <b>break contact</b> gives 1 at rest and 0 when it is operated.</li>
+      <li>The program only sees 0 or 1. A normally open contact passes power at 1, a normally closed contact at 0.</li>
+    </ul>
+    <p>Stop buttons, emergency stops, overload relays and limit switches are wired as break contacts. If the wire breaks, the input goes to 0, the same as if somebody had pressed Stop, and the machine stops. With a make contact the broken wire would go unnoticed until somebody needs the button.</p>
+    <p>So a stop button that is a break contact is a <b>normally open</b> contact in the program: at rest it gives 1 and lets power through. ${to('p-seal-in', 'Start and stop with two buttons')} shows it.</p>
+    <p>At the right you can choose for each input whether it is a button or a switch, and whether it is a make or a break contact.</p>` },
+  { id: 'faults', title: 'Finding a fault', html: `
+    <ol>
+      <li><b>Is it loaded?</b> If the note at the top says that changes are not loaded, the controller still runs the old program and the drawing shows no power.</li>
+      <li><b>Look at the messages.</b> A warning does not stop you from loading, but it often names the fault.</li>
+      <li><b>Follow the green line backwards.</b> Start at the coil that should be on, and go left to the first contact without power. Then go on with the coil that writes that contact.</li>
+      <li><b>Watch values from several places together</b> in the <b>Watch</b> tab. <b>Modify</b> writes a value once.</li>
+      <li><b>Force</b> an input to pretend that a sensor has answered. A forced terminal keeps its value whatever the program or the machine does, so remove the force afterwards.</li>
+      <li><b>Record it.</b> When something is too fast to see, choose the signals in the <b>Trace</b> tab, set a trigger and press <b>Record</b>. Every scan gives one sample.</li>
+      <li><b>Go step by step.</b> <b>Hold</b> stops the time. A bit that is on for a single scan becomes visible.</li>
+    </ol>
+    <h2>If you see this, look there</h2>
+    ${table(['What happens', 'Usual reason'], ['The coil has power, the output is off', 'A second coil further down writes the same bit'], ['Counts far too fast, a sum runs away', 'The edge is missing'], ['An edge never comes', 'Its memory bit is used somewhere else too'], ['A timer never gets to its end', 'Its input is off for one scan now and then'], ['Works once, then never again', 'A set bit or a counter is not reset'], ['An output stays on although nothing asks for it', 'Set without reset, or an FC that is not called any more'], ['A number is suddenly negative', 'The result was too large for Int'])}` },
+  { id: 'machines', title: 'Machines and exercises', html: `
+    <h2>Machines</h2>
+    <p>Choose a machine at the right and take over its wiring. It moves with the outputs of the controller and answers with its sensors. It can break: a motor that pushes against the end of its way burns out. The picture then says why, and <b>Repair</b> puts it back.</p>
+    <p>Under <b>Faults</b> you can make a sensor stick or a motor trip. Good programs notice that. They watch how long a movement takes, and stop when it takes too long.</p>
+    <h2>Exercises</h2>
+    <p><b>Check</b> runs your program on a controller of its own, in several situations and much faster than real time. If a check fails you see the reason, what was done up to then, and a record of the moment.</p>
+    <p>The checks only look at the terminals, so any program that does what the task says will pass. One that passes has been tried in these situations and in no others.</p>
+    <p>Hints come one at a time. The solution is one of many.</p>` },
+];
+
+const ONWARD = [
+  { id: 'tia', title: 'From here to TIA Portal', html: `
+    <p>The simulator follows the Siemens S7-1200 in how a program behaves. How it is operated is its own. This page says what you can take with you and what is new.</p>
+    <h2>The same</h2>
+    <ul>
+      <li>The scan cycle with process images, OB1, OB100 and functions (FC).</li>
+      <li>Tags with data types, and addresses such as %I0.0, %MW20 and %QW80.</li>
+      <li>The timers and counters with their pins, edges with their memory bits, SR and RS, NORM_X and SCALE_X.</li>
+      <li>Analog values from 0 to 27648.</li>
+    </ul>
+    <h2>What it is called there</h2>
+    ${table(['Here', 'In TIA Portal'],
+      ['Load and run', 'Compile, then <b>Download to device</b>. Errors are listed in the inspector window under Info, Compile'],
+      ['Tags tab', 'PLC tag tables, in the project tree under the PLC'],
+      ['Green lines in the drawing', 'The monitoring button in the block editor, after going online'],
+      ['Watch tab', 'A watch table, under <b>Watch and force tables</b>'],
+      ['Force', 'The <b>Force table</b> in the same folder'],
+      ['Trace tab', '<b>Traces</b>, under the PLC'],
+      ['Name of a timer or counter', 'An instance data block, which TIA Portal offers to make when you place the box'],
+      ['System bits and clock bits', 'Tick <b>System and clock memory</b> in the properties of the CPU. You choose the bytes there; this simulator uses %MB1 and %MB0'],
+      ['Warning about two coils', 'Cross-references show where a tag is written'])}
+    <h2>What is new</h2>
+    <ul>
+      <li><b>Hardware configuration.</b> You choose the exact CPU and modules and give the CPU an IP address. The addresses of the terminals come from there.</li>
+      <li><b>Data blocks and function blocks.</b> Programs in industry keep their data in DBs and little in bit memory. An FB has its own instance data, so one block can drive ten motors. FCs and FBs have parameters.</li>
+      <li><b>More languages.</b> Function block diagram and SCL, and Graph on some controllers.</li>
+      <li><b>Real time.</b> A scan takes as long as it takes. A cycle that lasts too long is an error, and cyclic interrupts exist for work that needs a fixed rhythm.</li>
+      <li><b>Forcing is serious.</b> On a real CPU a force stays in effect after the software is closed. It is ended with <b>Stop forcing</b> in the force table while online.</li>
+    </ul>
+    <h2>A good first project there</h2>
+    <p>Rebuild a program that works here, for example ${to('p-seal-in', 'start and stop')} or ${to('p-steps', 'the sequence of steps')}, and test it with S7-PLCSIM, the simulator from Siemens. You then only have to learn the software, since you already know what the program should do. After that, turn the motor starter into a function block and use it twice.</p>
+    <h2>Limits</h2>
+    <p>Nothing here has been compared with a real controller or with PLCSIM. This page cannot open or write TIA Portal projects, and it does not replace working with the real software.</p>` },
+  { id: 'about', title: 'About this page', html: `
+    <p>PLC ladder simulator, version <span data-version></span>. One HTML file, which works offline and sends nothing anywhere.</p>
+    <p>The project is kept in this browser between visits. <b>Save</b> writes it to a file and <b>Open</b> reads it back. Solved exercises are remembered in this browser only.</p>
+    <p>It is a simulator for learning, modelled on the Siemens S7-1200. It has no connection with Siemens. Do not use it to decide whether a program is safe for a real machine.</p>` },
+];
+return { START, ONWARD };
+})();
+
+// src/app/palette.js
+const module32 = (() => {
+// The instruction list on the left.
+
+const { GROUPS, INSTRUCTIONS } = module1;
+const { esc } = module17;
+
+function tileIcon(type) {
+  const { shape, glyph, label } = INSTRUCTIONS[type];
+  const wide = (glyph ?? '').length > 1;
+  const text = (t) => `<text x="23" y="17" text-anchor="middle"${t.length > 5 ? ' textLength="34" lengthAdjust="spacingAndGlyphs"' : ''}>${t}</text>`;
+  const body = {
+    contact: () => (wide ? `<path class="ink" d="M2 13h7M37 13h7M9 4v18M37 4v18"/>${text(glyph)}` : `<path class="ink" d="M2 13h13M31 13h13M15 4v18M31 4v18${glyph === '/' ? 'M17 20L29 6' : ''}"/>${glyph && glyph !== '/' ? text(glyph) : ''}`),
+    coil: () => `<path class="ink" d="M2 13h11M33 13h11M17 4Q9 13 17 22M29 4Q37 13 29 22${glyph === '/' ? 'M18 19L28 7' : ''}"/>${glyph && glyph !== '/' ? text(glyph) : ''}`,
+    compare: () => `<path class="ink" d="M2 13h7M37 13h7M9 3v20M37 3v20"/>${text('&gt;=')}`,
+    box: () => `<path class="ink" d="M3 2h40v22h-40z"/>${text(label)}`,
+  };
+  return `<svg viewBox="0 0 46 26" aria-hidden="true">${body[shape]()}</svg>`;
+}
+
+function drawPalette(root) {
+  root.innerHTML = GROUPS.map((group) => `<details open><summary>${group}</summary><div class="tiles">${Object.entries(INSTRUCTIONS).filter(([, d]) => d.group === group)
+    .map(([type, d]) => `<button class="tile" data-insert="${type}" title="${esc(`${d.name}. ${d.help}`)}">${tileIcon(type)}<span>${esc(d.name)}</span></button>`).join('')}</div></details>`).join('');
+}
+return { tileIcon, drawPalette };
+})();
+
+// src/app/guide.js
+const module33 = (() => {
+// The guide: a window over the page with texts, all instructions and common
+// patterns. Its pictures are recorded on the simulated controller.
+
+const { DEMOS, PATTERNS, demoProject, runDemo } = module30;
+const { GROUPS, INSTRUCTIONS } = module1;
+const { resolveOperand } = module3;
+const { blockLabel, itemsOf } = module5;
+const { formatValue } = module2;
+const { drawNetwork, esc, liveParts, paint } = module17;
+const { laneChart, seconds } = module24;
+const { layoutNetwork } = module16;
+const { ONWARD, START } = module31;
+const { tileIcon } = module32;
+
+const KEYS = { NO: 'C', NC: 'X', COIL: 'O', TON: 'T' };
+// What the help of TIA Portal calls the instructions that have no short name.
+const SIEMENS = {
+  NO: 'Normally open contact', NC: 'Normally closed contact', NOT: 'Invert RLO', COIL: 'Assignment', NCOIL: 'Negate assignment', S: 'Set output', R: 'Reset output',
+  P: 'Scan operand for positive signal edge', N: 'Scan operand for negative signal edge',
+};
+const MORE = {
+  P: 'p-toggle', S: 'p-gap', R: 'p-alarm', TON: 'p-flash', CMP: 'p-gap', NC: 'inputs', NO: 'p-seal-in', RS: 'p-alarm', CALL: 'scan', MOD: 'values', MUL: 'values',
+};
+
+const CHAPTERS = [
+  { title: 'Using the page', pages: START },
+  { title: 'Common patterns', pages: PATTERNS.map((demo) => ({ id: `p-${demo.id}`, title: demo.title, demo })) },
+  ...GROUPS.map((group) => ({
+    title: group,
+    pages: Object.entries(INSTRUCTIONS).filter(([, d]) => d.group === group).map(([type, d]) => ({ id: `i-${type}`, title: d.name, type, demo: DEMOS[type] })),
+  })),
+  { title: 'Beyond this page', pages: ONWARD },
+];
+const PAGES = CHAPTERS.flatMap((c) => c.pages);
+const titleOf = (id) => PAGES.find((p) => p.id === id).title;
+
+class GuideView {
+  constructor(app, dialog) {
+    this.app = app;
+    this.dialog = dialog;
+    this.now = 'first';
+    this.demo = null;
+    dialog.innerHTML = `<div class="guide">
+      <header><b>Guide</b><select aria-label="Page">${CHAPTERS.map((c) => `<optgroup label="${c.title}">${c.pages.map((p) => `<option value="${p.id}">${esc(p.title)}</option>`).join('')}</optgroup>`).join('')}</select><button data-close>Close</button></header>
+      <nav aria-label="Pages of the guide">${CHAPTERS.map((c) => `<h2>${c.title}</h2>${c.pages.map((p) => `<button class="quiet" data-page="${p.id}">${p.type ? tileIcon(p.type) : ''}${esc(p.title)}</button>`).join('')}`).join('')}</nav>
+      <article tabindex="-1"></article></div>`;
+    this.article = dialog.querySelector('article');
+    dialog.addEventListener('click', (e) => this.click(e));
+    dialog.querySelector('select').addEventListener('change', (e) => this.show(e.target.value));
+    dialog.addEventListener('input', (e) => { if (e.target.type === 'range') this.moment(Number(e.target.value)); });
+    dialog.addEventListener('pointermove', (e) => this.hover(e));
+    // Keys belong to the guide while it is open.
+    dialog.addEventListener('keydown', (e) => {
+      if (e.key === 'F1') e.preventDefault();
+      if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation();
+    });
+    window.addEventListener('resize', () => { if (this.dialog.open && this.demo) this.drawChart(); });
+  }
+
+  open(id = this.now) {
+    if (!this.dialog.open) { if (this.dialog.showModal) this.dialog.showModal(); else this.dialog.open = true; }
+    this.show(id);
+  }
+
+  close() {
+    if (this.dialog.close) this.dialog.close(); else this.dialog.open = false;
+  }
+
+  show(id) {
+    const index = PAGES.findIndex((p) => p.id === id);
+    const page = PAGES[index];
+    this.now = id;
+    this.demo = null;
+    const [before, after] = [PAGES[index - 1], PAGES[index + 1]];
+    this.article.innerHTML = `<h1>${esc(page.title)}</h1>${page.html ?? this.demoHtml(page)}
+      <footer>${before ? `<button data-page="${before.id}">← ${esc(before.title)}</button>` : '<span></span>'}${after ? `<button data-page="${after.id}">${esc(after.title)} →</button>` : ''}</footer>`;
+    const version = this.article.querySelector('[data-version]');
+    if (version) version.textContent = this.dialog.dataset.version;
+    for (const b of this.dialog.querySelectorAll('nav [data-page]')) {
+      const here = b.dataset.page === id;
+      b.toggleAttribute('aria-current', here);
+      if (here) b.scrollIntoView?.({ block: 'nearest' });
+    }
+    this.dialog.querySelector('select').value = id;
+    this.article.scrollTop = 0;
+    this.article.focus({ preventScroll: true });
+    if (page.demo) this.startDemo(page.demo);
+  }
+
+  // ---- a program with its picture
+
+  demoHtml({ type, demo }) {
+    const def = INSTRUCTIONS[type];
+    const facts = def && [
+      def.types && `Data types: ${def.types.join(', ')}.`,
+      KEYS[type] && `Key: <kbd>${KEYS[type]}</kbd>.`,
+      `In TIA Portal: ${SIEMENS[type] ?? (type === 'CALL' ? 'drag the FC from the project tree into a network' : type === 'CMP' ? 'CMP ==, CMP &gt;= and so on' : def.label)}.`,
+    ].filter(Boolean).join(' ');
+    return `${def ? `<p class="lead">${esc(def.help)}</p>` : ''}
+      <p>${esc(demo.say)}</p>
+      <div class="demo"><div class="demo-program"></div><div class="chart"></div>
+        <label class="moment"><span></span><input type="range" min="0" aria-label="Moment shown in the network"></label></div>
+      <p class="row"><button class="primary" data-try>Open as a project</button>${type ? '<button data-insert-type title="At the chosen place in your program">Insert into my program</button>' : ''}</p>
+      ${facts ? `<p class="small">${facts}</p>` : ''}${MORE[type] ? `<p class="small">See also: <button class="link" data-page="${MORE[type]}">${esc(titleOf(MORE[type]))}</button></p>` : ''}`;
+  }
+
+  startDemo(demo) {
+    const run = runDemo(demo);
+    const { project, record, cpuAt } = run;
+    const byName = new Map(project.tags.map((t) => [t.name.toLowerCase(), t]));
+    const view = {
+      tag: (text) => byName.get(String(text ?? '').toLowerCase()),
+      blockName: (label) => project.blocks.find((b) => blockLabel(b) === label)?.name ?? '',
+      problems: () => undefined,
+    };
+    const box = this.article.querySelector('.demo-program');
+    box.innerHTML = project.blocks.flatMap((b) => b.networks.map((n, i) => `<div class="demo-net"><b>${b.kind === 'FC' ? `${blockLabel(b)}, network` : 'Network'} ${i + 1}</b> ${esc(n.title)}</div><div class="canvas">${drawNetwork(layoutNetwork(n), view)}</div>`)).join('');
+    const items = new Map(project.blocks.flatMap((b) => b.networks).flatMap((n) => [...itemsOf(n.rung)]).map((i) => [i.id, i]));
+    const { program } = cpuAt(0);
+    const lookup = (text, type) => { const ref = resolveOperand(text, { tags: program.tags, instances: program.instances }, type); return ref.error ? null : ref; };
+    this.demo = { demo, record, cpuAt, parts: liveParts(box, items, lookup), at: 0 };
+    const slider = this.article.querySelector('input[type=range]');
+    slider.max = record.times.length - 1;
+    // Begin where the last signal is on, or changes: that is the point of the example.
+    const last = record.values.at(-1);
+    const first = last.findIndex((v) => v !== last[0]);
+    this.demo.at = Math.min(record.times.length - 1, first + (demo.seconds > 1 ? Math.round(record.times.length / 40) : 0));
+    this.drawChart();
+  }
+
+  drawChart() {
+    const chart = this.article.querySelector('.chart');
+    const { record } = this.demo;
+    const width = Math.max(320, (chart.clientWidth || 640) - 2);
+    this.lanes = laneChart(record, { from: 0, to: record.times.at(-1), zero: 0, width });
+    chart.innerHTML = this.lanes.svg;
+    this.nowTexts = [...chart.querySelectorAll('[data-now]')];
+    this.moment(this.demo.at);
+  }
+
+  moment(n) {
+    const { record, cpuAt, parts } = this.demo;
+    this.demo.at = n;
+    const time = record.times[n];
+    this.article.querySelector('.over').innerHTML = `<path class="cursor" d="M${this.lanes.x(time).toFixed(1)} 0V${this.lanes.top}"/>`;
+    this.nowTexts.forEach((el, i) => { const { type } = record.signals[i]; el.textContent = formatValue(type, type === 'Bool' ? Boolean(record.values[i][n]) : record.values[i][n]); });
+    this.article.querySelector('.moment span').textContent = `The network after ${seconds(time, 10)}`;
+    const slider = this.article.querySelector('input[type=range]');
+    if (Number(slider.value) !== n) slider.value = n;
+    paint(parts, cpuAt(n));
+  }
+
+  hover(e) {
+    const svg = this.demo && e.target.closest?.('.chart svg');
+    if (!svg) return;
+    const time = this.lanes.timeAt(e.clientX - svg.getBoundingClientRect().left);
+    if (time === null) return;
+    const { times } = this.demo.record;
+    this.moment(Math.max(0, Math.min(times.length - 1, Math.round((time / times.at(-1)) * (times.length - 1)))));
+  }
+
+  // ---- buttons
+
+  click(e) {
+    const { app } = this;
+    if (e.target === this.dialog || e.target.closest('[data-close]')) { this.close(); return; }
+    const page = e.target.closest('[data-page]')?.dataset.page;
+    if (page) { this.show(page); return; }
+    if (e.target.closest('[data-try]')) {
+      if (!app.mayReplace()) return;
+      const { demo } = this.demo;
+      this.close();
+      app.open(demoProject(demo), { start: true });
+      app.show('program');
+    }
+    if (e.target.closest('[data-insert-type]')) {
+      this.close();
+      app.show('program');
+      app.editor.insert(this.now.slice(2));
+    }
+  }
+}
+return { GuideView };
+})();
+
 // src/app/scenes.js
-const module29 = (() => {
+const module34 = (() => {
 // The pictures of the machines. draw() gives the parts that stay, paint()
 // moves the ones that change. get(name) finds the element with data-p=name.
 
@@ -5206,14 +5878,14 @@ return { SCENES };
 })();
 
 // src/app/machine.js
-const module30 = (() => {
+const module35 = (() => {
 // The machine beside the controller: its picture, what a person can do to it,
 // and faults that can be switched on.
 
 const { MACHINES } = module4;
 const { useMachine } = module20;
 const { esc } = module17;
-const { SCENES } = module29;
+const { SCENES } = module34;
 
 class MachinePanel {
   constructor(app, root) {
@@ -5289,35 +5961,8 @@ class MachinePanel {
 return { MachinePanel };
 })();
 
-// src/app/palette.js
-const module31 = (() => {
-// The instruction list on the left.
-
-const { GROUPS, INSTRUCTIONS } = module1;
-const { esc } = module17;
-
-function tileIcon(type) {
-  const { shape, glyph, label } = INSTRUCTIONS[type];
-  const wide = (glyph ?? '').length > 1;
-  const text = (t) => `<text x="23" y="17" text-anchor="middle"${t.length > 5 ? ' textLength="34" lengthAdjust="spacingAndGlyphs"' : ''}>${t}</text>`;
-  const body = {
-    contact: () => (wide ? `<path class="ink" d="M2 13h7M37 13h7M9 4v18M37 4v18"/>${text(glyph)}` : `<path class="ink" d="M2 13h13M31 13h13M15 4v18M31 4v18${glyph === '/' ? 'M17 20L29 6' : ''}"/>${glyph && glyph !== '/' ? text(glyph) : ''}`),
-    coil: () => `<path class="ink" d="M2 13h11M33 13h11M17 4Q9 13 17 22M29 4Q37 13 29 22${glyph === '/' ? 'M18 19L28 7' : ''}"/>${glyph && glyph !== '/' ? text(glyph) : ''}`,
-    compare: () => `<path class="ink" d="M2 13h7M37 13h7M9 3v20M37 3v20"/>${text('&gt;=')}`,
-    box: () => `<path class="ink" d="M3 2h40v22h-40z"/>${text(label)}`,
-  };
-  return `<svg viewBox="0 0 46 26" aria-hidden="true">${body[shape]()}</svg>`;
-}
-
-function drawPalette(root) {
-  root.innerHTML = GROUPS.map((group) => `<details open><summary>${group}</summary><div class="tiles">${Object.entries(INSTRUCTIONS).filter(([, d]) => d.group === group)
-    .map(([type, d]) => `<button class="tile" data-insert="${type}" title="${esc(`${d.name}. ${d.help}`)}">${tileIcon(type)}<span>${esc(d.name)}</span></button>`).join('')}</div></details>`).join('');
-}
-return { tileIcon, drawPalette };
-})();
-
 // src/app/main.js
-const module32 = (() => {
+const module36 = (() => {
 // Ties everything together: the project with its history, the controller and
 // its clock, and the parts of the page.
 
@@ -5329,14 +5974,17 @@ const { Plant, moveMachine, runScan } = module4;
 const { blockLabel, newFc, newProject, newStartup, programText, readProject } = module5;
 const { Trace } = module14;
 const { ControllerPanel } = module18;
-const { Dock } = module26;
+const { Dock } = module27;
 const { History, terminalNames } = module15;
-const { Editor } = module28;
+const { Editor } = module29;
+const { GuideView } = module33;
 const { blockTitle, esc } = module17;
-const { MachinePanel } = module30;
-const { drawPalette, tileIcon } = module31;
+const { MachinePanel } = module35;
+const { drawPalette, tileIcon } = module32;
 const { recall, remember } = module22;
 
+// There the drawing needs all the room it can get.
+const onPhone = () => window.innerWidth <= 560;
 const $ = (id) => document.getElementById(id);
 
 class App {
@@ -5346,7 +5994,7 @@ class App {
     this.speed = 1;
     this.held = false;
     this.debt = 0;
-    this.aboutOpen = true;
+    this.aboutOpen = !onPhone();
     this.cursor = null;
     this.waiting = new Map();
     this.reads = new Map();
@@ -5360,6 +6008,7 @@ class App {
     this.dock = new Dock(this, $('tabs'), $('panel'));
     this.panel = new ControllerPanel(this, $('controller'));
     this.machine = new MachinePanel(this, $('machine'));
+    this.guide = new GuideView(this, $('guide'));
     this.plant = null;
     this.tracer = null;
     this.areas = { editor: $('editor'), dock: $('dock'), controller: $('controller'), blocks: $('blocks') };
@@ -5427,7 +6076,7 @@ class App {
     this.history = new History(project);
     this.blockId = project.blocks[0].id;
     this.cursor = null;
-    this.aboutOpen = true;
+    this.aboutOpen = !onPhone();
     $('toast').classList.remove('show');
     this.panel.rest();
     this.refresh();
@@ -5653,6 +6302,13 @@ class App {
     if (series) { this.editor.select({ network: m.network, series: series.id, from: 0, to: 0 }, true); this.focusEditor(); }
   }
 
+  // The guide at the selected element, or where it was left.
+  help() {
+    this.editor.typing.close(true);
+    const { item } = this.dock.current();
+    this.guide.open(item ? `i-${item.type}` : undefined);
+  }
+
   focusEditor() { $('editor').focus({ preventScroll: true }); }
 
   show(view) {
@@ -5788,6 +6444,7 @@ $('theme').addEventListener('click', () => {
 document.querySelector('.views').addEventListener('click', (e) => { const view = e.target.dataset?.show; if (view) app.show(view); });
 
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'F1') { e.preventDefault(); app.help(); return; }
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.target.matches('input, textarea')) return;
   const key = e.key.toLowerCase();
   if (key === 'z') { e.preventDefault(); app.undo(e.shiftKey ? 'redo' : 'undo'); }
@@ -5801,6 +6458,8 @@ document.addEventListener('pointerdown', (e) => {
 // By the time of the click the target is known, so drawing is safe again.
 document.addEventListener('click', () => { app.busy = null; }, true);
 for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => setTimeout(() => app.flush(), 0));
+
+$('help').addEventListener('click', () => app.guide.open());
 
 // ---- start
 

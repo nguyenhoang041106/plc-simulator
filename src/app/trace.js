@@ -4,48 +4,10 @@
 import { formatValue } from '../core/types.js';
 import { traceCsv } from '../core/trace.js';
 import { esc } from './ladder.js';
+import { laneChart, seconds } from './lanes.js';
 import { operandList } from './watch.js';
 
-const LEFT = 150;
-const RIGHT = 92;
-const AXIS = 24;
-const GAP = 8;
-const HIGH = { bit: 24, number: 54 };
 const STATES = { waiting: 'Waiting for the trigger', triggered: 'Triggered, recording the rest', recording: 'Recording', done: 'Stopped' };
-
-const seconds = (ms, step = 100) => `${(ms / 1000).toFixed(step >= 1000 ? 0 : step >= 100 ? 1 : step >= 10 ? 2 : 3)} s`;
-
-// Steps of 1, 2 or 5 that give about this many marks.
-export function tickStep(span, marks) {
-  const raw = span / marks;
-  const base = 10 ** Math.floor(Math.log10(raw));
-  return base * [1, 2, 5, 10].find((f) => f * base >= raw * 0.999);
-}
-
-// The line of one signal as a path. Values hold until the next sample. More
-// samples than pixels are drawn as the range they cover in each pixel.
-export function lanePath(times, values, from, to, x, y, width) {
-  const first = Math.max(0, times.findLastIndex((t) => t <= from));
-  let last = times.findIndex((t) => t > to);
-  if (last < 0) last = times.length;
-  if (first >= last) return '';
-  const n = (v) => Math.round(v * 10) / 10;
-  if (last - first > width * 2) {
-    let path = '';
-    for (let i = first; i < last;) {
-      const pixel = Math.floor(x(times[i]));
-      let [low, high] = [values[i], values[i]];
-      const begin = values[i];
-      let end = begin;
-      for (; i < last && Math.floor(x(times[i])) === pixel; i++) { end = values[i]; low = Math.min(low, end); high = Math.max(high, end); }
-      path += `${path ? 'L' : 'M'}${pixel} ${n(y(begin))}${low === high ? '' : `V${n(y(low))}V${n(y(high))}V${n(y(end))}`}`;
-    }
-    return path;
-  }
-  let path = `M${n(x(Math.max(from, times[first])))} ${n(y(values[first]))}`;
-  for (let i = first + 1; i < last; i++) if (values[i] !== values[i - 1]) path += `H${n(x(times[i]))}V${n(y(values[i]))}`;
-  return `${path}H${n(x(Math.min(to, times[last - 1])))}`;
-}
 
 export class TraceView {
   constructor(app, panel) {
@@ -112,46 +74,18 @@ export class TraceView {
       this.geometry = null;
       return;
     }
-    const { signals, times, values, trigger } = this.record;
+    const { times, trigger } = this.record;
     const start = times[0];
     const end = Math.max(times.at(-1), start + 1);
     // While it records, the picture keeps its scale and fills up from the left.
     const whole = { from: start, to: tracer.running ? start + tracer.size * tracer.cycleMs : end };
     this.whole = whole;
     const { from, to } = this.window ?? whole;
-    const width = Math.max(420, (chart.clientWidth || 900) - 2);
-    const x = (t) => LEFT + ((t - from) / (to - from)) * (width - LEFT - RIGHT);
-    let top = 13;
-    const lanes = signals.map((s, i) => {
-      const bit = s.type === 'Bool';
-      const height = bit ? HIGH.bit : HIGH.number;
-      let [low, high] = [0, 1];
-      if (!bit) { [low, high] = [Infinity, -Infinity]; for (const v of values[i]) { if (v < low) low = v; if (v > high) high = v; } }
-      const flat = low === high;
-      const base = top + height - 3;
-      const y = (v) => (flat ? top + height / 2 : base - ((v - low) / (high - low)) * (height - 6));
-      const lane = { name: s.name, type: s.type, top, height, low, high, flat, bit, y, base };
-      top += height + GAP;
-      return lane;
-    });
+    const width = Math.max(320, (chart.clientWidth || 900) - 2);
     const zero = trigger === null ? start : times[trigger];
-    const step = tickStep(to - from, (width - LEFT - RIGHT) / 80);
-    const ticks = [];
-    for (let k = Math.ceil((from - zero) / step - 1e-9); zero + k * step <= to + 1e-6; k++) ticks.push(k * step);
-    const svg = [`<svg width="${width}" height="${top + AXIS}" viewBox="0 0 ${width} ${top + AXIS}">`];
-    for (const t of ticks) svg.push(`<path class="tick" d="M${x(zero + t).toFixed(1)} 0V${top}"/><text class="time" x="${x(zero + t).toFixed(1)}" y="${top + 15}" text-anchor="middle">${seconds(t, step)}</text>`);
-    lanes.forEach((l, i) => {
-      const path = lanePath(times, values[i], from, to, x, l.y, width - LEFT - RIGHT);
-      const range = l.bit || l.flat ? '' : `<text class="range" x="${LEFT - 6}" y="${l.top + 11}" text-anchor="end">${formatValue(l.type, l.high)}</text><text class="range" x="${LEFT - 6}" y="${l.base}" text-anchor="end">${formatValue(l.type, l.low)}</text>`;
-      const name = l.name.length > (l.bit ? 21 : 13) ? `${l.name.slice(0, l.bit ? 20 : 12)}…` : l.name;
-      svg.push(`<path class="floor" d="M${LEFT} ${l.base}H${width - RIGHT}"/>`);
-      if (l.bit && path) svg.push(`<path class="fill" d="${path}V${l.base}H${path.match(/^M([\d.]+)/)[1]}Z"/>`);
-      svg.push(`<text class="name" x="2" y="${l.top + l.height / 2 + 5}">${esc(name)}<title>${esc(l.name)}, ${l.type}</title></text>${range}<path class="line" d="${path}"/><text class="now" x="${width - RIGHT + 8}" y="${l.top + l.height / 2 + 5}" data-now="${i}"></text>`);
-    });
-    if (trigger !== null && zero >= from && zero <= to) svg.push(`<path class="trigger" d="M${x(zero).toFixed(1)} 0V${top}"/>`);
-    svg.push('<g id="traceCursor"></g></svg>');
-    chart.innerHTML = svg.join('');
-    this.geometry = { from, to, width, top, x, zero };
+    const { svg, top, x, timeAt } = laneChart(this.record, { from, to, zero, width });
+    chart.innerHTML = svg;
+    this.geometry = { from, to, top, x, timeAt, zero };
     this.nowTexts = [...chart.querySelectorAll('[data-now]')];
     this.drawCursor();
   }
@@ -166,12 +100,13 @@ export class TraceView {
 
   drawCursor() {
     const { geometry: g } = this;
-    const group = this.panel.querySelector('#traceCursor');
+    const group = this.panel.querySelector('#chart .over');
     if (!g || !group) return;
     const { times, values, signals, trigger } = this.record;
     const inView = (t) => t >= g.from && t <= g.to;
     this.marks = this.marks.filter((t) => t >= times[0]);
     group.innerHTML = [
+      trigger !== null && inView(g.zero) ? `<path class="trigger" d="M${g.x(g.zero).toFixed(1)} 0V${g.top}"/>` : '',
       ...this.marks.map((t, i) => (inView(t) ? `<path class="mark" d="M${g.x(t).toFixed(1)} 0V${g.top}"/><text class="mark-name" x="${(g.x(t) + 4).toFixed(1)}" y="10">${'AB'[i]}</text>` : '')),
       this.at !== null && inView(this.at) ? `<path class="cursor" d="M${g.x(this.at).toFixed(1)} 0V${g.top}"/>` : '',
     ].join('');
@@ -194,10 +129,8 @@ export class TraceView {
     const { geometry: g } = this;
     const svg = this.panel.querySelector('#chart svg');
     if (!g || !svg) return null;
-    const px = e.clientX - svg.getBoundingClientRect().left;
-    if (px < LEFT || px > g.width - RIGHT) return null;
-    const time = g.from + ((px - LEFT) / (g.width - LEFT - RIGHT)) * (g.to - g.from);
-    return this.record.times[this.sampleAt(time)];
+    const time = g.timeAt(e.clientX - svg.getBoundingClientRect().left);
+    return time === null ? null : this.record.times[this.sampleAt(time)];
   }
 
   hover(e) {

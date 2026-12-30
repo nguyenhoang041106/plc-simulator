@@ -25,7 +25,7 @@ export function sizeOf(item) {
   if (def.shape === 'box') {
     const { left, right } = boxPins(item);
     const room = (pins) => (pins.length ? Math.max(...pins.map((p) => textWidth(item.args[p.name], 58, 150) + 8)) : 0);
-    const body = Math.max(92, textWidth(def.label, 60, 120), item.type === 'CALL' ? 116 : 0);
+    const body = Math.max(92, textWidth(def.label, 60, 120), item.type === 'CALL' ? 148 : 0);
     const top = def.instance || def.args.some((a) => a.above);
     const [l, r] = [room(left), room(right)];
     const name = def.instance ? textWidth(item.instance, 0, 200) : top ? textWidth(item.args.operand, 0, 200) : 0;
@@ -133,7 +133,7 @@ export function fieldsOf(item, size) {
     const out = [];
     const middle = size.left + size.body / 2;
     if (def.instance) out.push(field({ name: 'instance', type: 'name', dir: 'name' }, middle - 65, -66, 130, 'middle'));
-    if (item.type === 'CALL') out.push(field({ name: 'fc', type: 'block', dir: 'name' }, size.left + 4, -24, size.body - 8, 'middle'));
+    if (item.type === 'CALL') out.push(field({ name: 'fc', type: 'block', dir: 'name' }, size.left + 4, -31, size.body - 8, 'middle'));
     for (const a of def.args) {
       if (a.above) out.push(field(a, middle - 65, -66, 130, 'middle'));
       if (a.below) out.push(field(a, middle - 65, 14, 130, 'middle'));

@@ -14,7 +14,7 @@ before(() => {
   html = readFileSync('plc-simulator.html', 'utf8');
 });
 
-function page(stored) {
+function page(stored, width = 1280) {
   const errors = [];
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', (e) => errors.push(e));
@@ -22,6 +22,7 @@ function page(stored) {
     url: 'https://localhost/', runScripts: 'dangerously', virtualConsole,
     beforeParse(w) {
       w.requestAnimationFrame = () => 0;
+      w.innerWidth = width;
       w.confirm = () => true;
       w.eval('window.structuredClone = (x) => JSON.parse(JSON.stringify(x))'); // jsdom has none
       if (stored) w.localStorage.setItem('plc-simulator-project', stored);
@@ -444,4 +445,105 @@ test('a failed check goes to the trace, an own solution is ticked, and work is k
   p.click(p.$('[data-exercise-do=over]'));
   assert.equal(p.app.project.blocks[0].networks[0].rung.items.length, 0);
   assert.deepEqual(p.errors, []);
+});
+
+test('the guide opens, shows an instruction with its picture, and opens it as a project', () => {
+  const p = page();
+  assert.equal(p.$('#guide').open, false);
+  p.click(p.$('#help'));
+  assert.equal(p.$('#guide').open, true);
+  assert.match(p.$('#guide h1').textContent, /First steps/);
+  p.click(p.$('#guide nav [data-page="i-TON"]'));
+  assert.match(p.$('#guide h1').textContent, /On-delay timer/);
+  assert.ok(p.$('#guide .demo .rung'));
+  assert.ok(p.$('#guide .demo .chart svg'));
+  p.click(p.$('#guide [data-try]'));
+  assert.equal(p.$('#guide').open, false);
+  assert.equal(p.$('#projectName').value, 'TON timer');
+  p.run(100);
+  assert.equal(p.$('#stateText').textContent, 'RUN');
+  assert.deepEqual(p.errors, []);
+});
+
+test('every page of the guide draws, and each link in it leads somewhere', () => {
+  const p = page();
+  p.click(p.$('#help'));
+  const pages = [...p.document.querySelectorAll('#guide nav [data-page]')].map((b) => b.dataset.page);
+  assert.ok(pages.length > 40);
+  assert.equal(new Set(pages).size, pages.length);
+  for (const id of pages) {
+    p.app.guide.show(id);
+    assert.ok(p.$('#guide h1').textContent, id);
+    for (const link of p.document.querySelectorAll('#guide article [data-page]')) assert.ok(pages.includes(link.dataset.page), `${id} leads to ${link.dataset.page}`);
+    assert.ok(!/undefined|NaN|\$\{/.test(p.$('#guide article').innerHTML), id);
+  }
+  assert.deepEqual(p.errors, []);
+});
+
+test('moving the time in a guide picture shows the network of that moment', () => {
+  const p = page();
+  p.click(p.$('#help'));
+  p.app.guide.show('i-NO');
+  const slider = p.$('#guide .demo input[type=range]');
+  const at = (n) => { slider.value = n; slider.dispatchEvent(new p.window.Event('input', { bubbles: true })); };
+  const coil = p.$('#guide .demo .element.coil');
+  at(10);
+  assert.ok(!coil.classList.contains('on'));
+  at(200);
+  assert.ok(coil.classList.contains('on'));
+});
+
+test('F1 opens the guide at the selected element, and typing in the guide does not change the program', () => {
+  const p = page();
+  const before = JSON.stringify(p.app.project);
+  const item = p.document.querySelector('#editor .element.coil').dataset.item;
+  const { network: net } = [...p.document.querySelectorAll('#editor .network')][0].dataset;
+  p.app.goTo({ block: p.app.block.id, network: net, item });
+  p.key(p.$('#editor'), 'F1');
+  assert.match(p.$('#guide h1').textContent, /Output coil/);
+  p.key(p.$('#guide'), 'z', { ctrlKey: true });
+  assert.equal(JSON.stringify(p.app.project), before);
+});
+
+test('the page says which version it is', () => {
+  const p = page();
+  p.click(p.$('#help'));
+  p.app.guide.show('about');
+  assert.match(p.$('#guide article').textContent, new RegExp(JSON.parse(readFileSync('package.json', 'utf8')).version.replaceAll('.', '\\.')));
+});
+
+test('the first steps of the guide work as they are written', () => {
+  const p = page();
+  p.click(p.$('#new'));
+  p.editorKey('c'); p.type('Switch');
+  p.editorKey('t'); p.type('3s');
+  p.editorKey('o'); p.type('Lamp');
+  p.click(p.$('#load'));
+  assert.equal(p.$('#stateText').textContent, 'RUN');
+  assert.equal(p.app.project.tags.map((t) => `${t.name} ${t.address}`).join(), 'Switch %I0.0,Lamp %Q0.0');
+  p.app.setInput('0.0', true);
+  p.run(2900);
+  assert.equal(p.app.cpu.output(0, 0), false);
+  p.run(200);
+  assert.equal(p.app.cpu.output(0, 0), true);
+  assert.deepEqual(p.errors, []);
+});
+
+test('the element tab leads to the page of the instruction', () => {
+  const p = page();
+  const item = p.$('#editor .element.coil').dataset.item;
+  p.app.goTo({ block: p.app.block.id, network: p.$('#editor .network').dataset.network, item });
+  p.click(p.$('#panel [data-guide]'));
+  assert.match(p.$('#guide h1').textContent, /Output coil/);
+});
+
+test('on a phone the lower area and the long description are folded at first', () => {
+  const p = page(null, 390);
+  assert.ok(p.$('#dock').classList.contains('closed'));
+  assert.equal(p.$('#editor .about').open, false);
+  p.click(p.$('[data-tab=exercises]'));
+  assert.ok(!p.$('#dock').classList.contains('closed'));
+  const wide = page();
+  assert.ok(!wide.$('#dock').classList.contains('closed'));
+  assert.equal(wide.$('#editor .about').open, true);
 });

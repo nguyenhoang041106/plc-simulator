@@ -19,13 +19,14 @@
     <input type="file" id="file" accept=".json,application/json" hidden>
   </div>
   <div class="group">
-    <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
-    <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
+    <button id="undo" data-sign="↶" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="redo" data-sign="↷" title="Redo (Ctrl+Y)">Redo</button>
   </div>
   <div class="group push">
     <span id="sync" class="sync"></span>
     <button id="load" class="primary">Load and run</button>
-    <button id="theme" title="Light or dark" >Theme</button>
+    <button id="theme" data-sign="◐" title="Light or dark">Theme</button>
+    <button id="help" title="How it works, every instruction with an example, common patterns (F1)">Guide</button>
   </div>
 </header>
 <nav class="views" aria-label="Views">
@@ -47,6 +48,7 @@
   </section>
   <aside class="right" aria-label="Controller" id="controller"><div id="cpuBox"></div><div id="machine"></div><div id="ioBox"></div></aside>
 </main>
+<dialog id="guide" aria-label="Guide" data-version="%VERSION%"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 /* CODE */

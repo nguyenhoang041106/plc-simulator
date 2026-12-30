@@ -12,11 +12,14 @@ import { ControllerPanel } from './controller.js';
 import { Dock } from './dock.js';
 import { History, terminalNames } from './edit.js';
 import { Editor } from './editor.js';
+import { GuideView } from './guide.js';
 import { blockTitle, esc } from './ladder.js';
 import { MachinePanel } from './machine.js';
 import { drawPalette, tileIcon } from './palette.js';
 import { recall, remember } from './store.js';
 
+// There the drawing needs all the room it can get.
+const onPhone = () => window.innerWidth <= 560;
 const $ = (id) => document.getElementById(id);
 
 class App {
@@ -26,7 +29,7 @@ class App {
     this.speed = 1;
     this.held = false;
     this.debt = 0;
-    this.aboutOpen = true;
+    this.aboutOpen = !onPhone();
     this.cursor = null;
     this.waiting = new Map();
     this.reads = new Map();
@@ -40,6 +43,7 @@ class App {
     this.dock = new Dock(this, $('tabs'), $('panel'));
     this.panel = new ControllerPanel(this, $('controller'));
     this.machine = new MachinePanel(this, $('machine'));
+    this.guide = new GuideView(this, $('guide'));
     this.plant = null;
     this.tracer = null;
     this.areas = { editor: $('editor'), dock: $('dock'), controller: $('controller'), blocks: $('blocks') };
@@ -107,7 +111,7 @@ class App {
     this.history = new History(project);
     this.blockId = project.blocks[0].id;
     this.cursor = null;
-    this.aboutOpen = true;
+    this.aboutOpen = !onPhone();
     $('toast').classList.remove('show');
     this.panel.rest();
     this.refresh();
@@ -333,6 +337,13 @@ class App {
     if (series) { this.editor.select({ network: m.network, series: series.id, from: 0, to: 0 }, true); this.focusEditor(); }
   }
 
+  // The guide at the selected element, or where it was left.
+  help() {
+    this.editor.typing.close(true);
+    const { item } = this.dock.current();
+    this.guide.open(item ? `i-${item.type}` : undefined);
+  }
+
   focusEditor() { $('editor').focus({ preventScroll: true }); }
 
   show(view) {
@@ -468,6 +479,7 @@ $('theme').addEventListener('click', () => {
 document.querySelector('.views').addEventListener('click', (e) => { const view = e.target.dataset?.show; if (view) app.show(view); });
 
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'F1') { e.preventDefault(); app.help(); return; }
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.target.matches('input, textarea')) return;
   const key = e.key.toLowerCase();
   if (key === 'z') { e.preventDefault(); app.undo(e.shiftKey ? 'redo' : 'undo'); }
@@ -481,6 +493,8 @@ document.addEventListener('pointerdown', (e) => {
 // By the time of the click the target is known, so drawing is safe again.
 document.addEventListener('click', () => { app.busy = null; }, true);
 for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => setTimeout(() => app.flush(), 0));
+
+$('help').addEventListener('click', () => app.guide.open());
 
 // ---- start
 

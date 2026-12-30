@@ -97,7 +97,7 @@ export function drawNetwork(layout, view) {
   const empty = layout.series.filter((s) => s.empty).map((s) => {
     const root = s.x === rail;
     return root
-      ? `<text class="hint" x="${s.x + 84}" y="${s.y + 4}">Empty network. Choose an instruction or drag one here.</text>`
+      ? `<text class="hint" x="${s.x + 84}" y="${s.y + 4}">Empty network. Choose an instruction.</text>`
       : view.problems(s.id) ? `<circle class="gap" cx="${s.x + 37}" cy="${s.y}" r="10"/>` : '';
   });
   return `<svg class="rung" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
