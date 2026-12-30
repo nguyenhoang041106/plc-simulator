@@ -14,6 +14,7 @@ Open `plc-simulator.html` with a double-click. It starts with a running motor st
 - **Watch table and forcing.** Values from anywhere in the controller, changed once with **Modify**, or an input or output terminal held at a value with **Force**.
 - **Trace.** Up to 16 signals, one sample per scan, with a trigger. Click two moments to measure the time between them, or save the record as a table.
 - **Exercises.** 13 tasks from a light with two switches to a complete pick and place sequence. **Check** tries the program out in several situations, says what went wrong and when, and shows that moment in the trace. Hints come one at a time, and there is a solution for each.
+- **Guide.** Press `F1` or **Guide**. How the page and the controller work, every instruction with a small network and its timing picture, and seven common patterns such as start and stop, interlocking and a sequence of steps. Each example opens as a project, and an instruction can be inserted into the open program.
 - **Seven examples.** Motor starter, star-delta starter, flashing light, car park counter, analog level control, first fault alarm, startup block with a function.
 
 ## A first program
@@ -58,9 +59,10 @@ Do not use it to decide whether a program is safe for a real machine.
 | Path | Contents |
 | --- | --- |
 | `plc-simulator.html` | The finished page |
-| `src/core/` | Controller, compiler, instructions, machines, trace, exercises, examples. No page code |
+| `src/core/` | Controller, compiler, instructions, machines, trace, exercises, examples, networks of the guide. No page code |
 | `src/app/` | Editor and page |
-| `tests/` | Tests for the engine, the machines, the exercises, the editing commands and the built page |
+| `tests/` | Tests for the engine, the machines, the exercises, the guide, the editing commands and the built page |
+| `PROGRESS.md` | What was checked, and what was not |
 | `tools/build.mjs` | Puts everything into the one HTML file |
 
 Working on it needs Node 22 or later: `npm install`, `npm test`, `npm run build`.

@@ -1,6 +1,6 @@
 {
   "name": "plc-simulator",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "An offline ladder logic editor and PLC simulator modelled on Siemens S7-1200 practice",
   "private": true,
   "type": "module",
