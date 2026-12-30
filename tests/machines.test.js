@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compile } from '../src/core/compile.js';
-import { MACHINES, Plant, runScan, useMachine } from '../src/core/machines.js';
+import { MACHINES, Plant, runScan } from '../src/core/machines.js';
+import { useMachine } from '../src/core/wiring.js';
 import { newProject, readProject } from '../src/core/program.js';
 import { parseAddress } from '../src/core/operand.js';
+import { network } from '../src/core/rungs.js';
 import { start } from './helpers.js';
 
 // Drives a machine by hand: on is the set of outputs that are switched on.
@@ -44,9 +46,6 @@ test('taking a machine keeps the tags that are there', () => {
   assert.equal(p.tags.find((t) => t.address === '%Q0.1').name, 'Motor down 2');
   const count = p.tags.length;
   useMachine(p, 'door');
-  assert.equal(p.tags.length, count);
-  useMachine(p, '');
-  assert.equal(p.machine, '');
   assert.equal(p.tags.length, count);
 });
 
@@ -250,4 +249,20 @@ test('a machine keeps going while the controller is in STOP', () => {
   const { level } = plant.state;
   plant.advance(1, () => false);
   assert.ok(plant.state.level > level);
+});
+
+test('another machine takes away what the first one brought, but nothing the program uses', () => {
+  const p = newProject();
+  p.tags = [{ name: 'Mine', type: 'Bool', address: '%M20.0', comment: '' }];
+  useMachine(p, 'door');
+  p.blocks[0].networks = [network([['NO', 'Beam free'], ['COIL', 'Mine']])];
+  useMachine(p, 'mixer');
+  const names = p.tags.map((t) => t.name);
+  assert.ok(names.includes('Mine') && names.includes('Beam free') && names.includes('Valve A'));
+  assert.ok(!names.includes('Motor up') && !names.includes('Close button'));
+  assert.deepEqual(p.io['0.1'], { mode: 'button', nc: true });
+  assert.equal(p.io['0.2'], undefined);
+  useMachine(p, '');
+  assert.deepEqual(p.tags.map((t) => t.name), ['Mine', 'Beam free']);
+  assert.deepEqual(p.io, {});
 });

@@ -237,3 +237,83 @@ test('a click that also ends typing still finds its button', () => {
   p.click(p.$('[data-net=note]'));
   assert.equal(p.document.activeElement?.tagName, 'TEXTAREA');
 });
+
+// ---- machines
+
+const useDoor = (p) => { p.click(p.$('#new')); p.change(p.$('#machineSelect'), 'door'); };
+
+test('a machine brings its tags, its sensors and its buttons', () => {
+  const p = page();
+  useDoor(p);
+  assert.equal(p.app.project.machine, 'door');
+  assert.equal(p.app.project.tags.length, 9);
+  assert.ok(p.$('#machine svg'));
+  assert.ok(p.$('[data-press="0.0"]'), 'push button for opening');
+  assert.equal(p.$('[data-press="0.3"], [data-toggle="0.3"]'), null, 'nobody can press a limit switch');
+  assert.match(p.$('.io[data-io="0.3"]').textContent, /Machine/);
+  assert.equal(p.app.cpu.input(0, 4), true, 'the door is closed');
+  p.editorKey('z', { ctrlKey: true });
+  assert.equal(p.app.project.machine, '');
+  assert.equal(p.$('#machine svg'), null);
+});
+
+test('the program moves the door, a wrong program breaks it, and it can be repaired', () => {
+  const p = page();
+  useDoor(p);
+  p.editorKey('c'); p.type('Open button');
+  p.editorKey('o'); p.type('Motor up');
+  p.click(p.$('#load'));
+  p.pointer(p.$('[data-press="0.0"]'), 'pointerdown');
+  p.run(2000);
+  assert.ok(p.app.plant.state.y > 0.2 && p.app.plant.state.y < 0.5);
+  p.run(8000);
+  assert.match(p.$('#machine .broken').textContent, /burned out/);
+  p.pointer(p.window, 'pointerup');
+  p.run(100);
+  p.click(p.$('[data-repair]'));
+  assert.equal(p.$('#machine .broken'), null);
+  assert.equal(p.app.plant.state.y, 0);
+});
+
+test('things of the machine can be moved by hand, and faults switched on', () => {
+  const p = page();
+  useDoor(p);
+  p.click(p.$('[data-control="car"]'));
+  assert.match(p.$('#toast').textContent, /not open/);
+  p.app.plant.state.y = 1;
+  p.click(p.$('[data-control="car"]'));
+  assert.equal(p.app.plant.state.car, true);
+  assert.equal(p.$('[data-control="car"]').getAttribute('aria-pressed'), 'true');
+  const box = p.$('[data-fault="beam"]');
+  box.checked = true;
+  box.dispatchEvent(new p.window.Event('change', { bubbles: true }));
+  p.click(p.$('[data-control="car"]'));
+  assert.equal(p.app.cpu.input(0, 5), false, 'the broken wire keeps the beam at 0');
+});
+
+test('single steps move the machine only when the scan is over', () => {
+  const p = page();
+  useDoor(p);
+  p.editorKey('x'); p.type('Door is open');
+  p.editorKey('o'); p.type('Motor up');
+  p.click(p.$('#load'));
+  p.run(200);
+  p.click(p.$('#holdButton'));
+  const { y } = p.app.plant.state;
+  p.run(500);
+  assert.equal(p.app.plant.state.y, y, 'held');
+  p.click(p.$('[data-do=stepNetwork]'));
+  assert.equal(p.app.plant.state.y, y);
+  p.click(p.$('[data-do=stepScan]'));
+  assert.ok(p.app.plant.state.y > y);
+});
+
+test('every machine can be drawn and painted', () => {
+  const p = page();
+  for (const o of [...p.$('#machineSelect').options].map((x) => x.value)) {
+    p.change(p.$('#machineSelect'), o);
+    p.run(300);
+    assert.equal(Boolean(p.$('#machine svg')), Boolean(o));
+    assert.ok(!/NaN|undefined/.test(p.$('#machine').innerHTML), o);
+  }
+});

@@ -219,6 +219,56 @@ td.num, .mono { font-family: var(--mono); }
 .meter i { display: block; height: 100%; width: 0; background: var(--led); }
 .empty { color: var(--case-soft); font-size: 13px; }
 
+.from { color: var(--case-soft); font-size: 12px; }
+.machine-head { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+.machine-head label { color: var(--case-soft); font-size: 12px; font-weight: 600; }
+.machine-head select { flex: 1; min-width: 0; }
+.picture { position: relative; margin-top: 6px; }
+.picture svg { display: block; width: 100%; background: #0a1012; border-radius: 6px; }
+.picture text { font: 10px system-ui, "Segoe UI", sans-serif; fill: var(--case-soft); }
+.picture .m-num { font: 11px var(--mono); fill: var(--case-ink); }
+.broken { position: absolute; inset: auto 6px 6px; display: flex; gap: 8px; align-items: center; background: #8f241d; color: #fff; border-radius: 5px; padding: 6px 8px; font-size: 13px; }
+.broken span { flex: 1; }
+.controls { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.controls button { flex: 1; font-size: 13px; }
+.right button[aria-pressed=true] { background: var(--case-ink); color: var(--case); }
+.slide { flex: 1; display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.slide input { flex: 1; accent-color: var(--led); }
+#machine details { margin-top: 5px; font-size: 13px; }
+#machine summary { cursor: pointer; color: var(--case-soft); }
+#machine ul { margin: 4px 0; padding-left: 18px; }
+.fault { display: flex; gap: 7px; align-items: center; padding: 3px 0; }
+.m-wall { fill: #55646a; }
+.m-dark { fill: #141d20; }
+.m-metal { fill: #9fb0b5; }
+.m-box { fill: #33424a; stroke: #7d8f95; }
+.m-rubber { fill: #20282b; stroke: #7d8f95; stroke-width: .7; }
+.m-line { stroke: #6d8087; fill: none; stroke-width: 1.4; }
+.m-ground { stroke: #7d8f95; stroke-width: 2; }
+.m-shell { stroke: #b9c7cb; stroke-width: 3; fill: none; }
+.m-rail { stroke: #7d8f95; stroke-width: 5; }
+.m-pipe { stroke: #5f7178; stroke-width: 7; fill: none; }
+.m-stream { stroke: #3f8fc7; fill: none; }
+.m-a { fill: #3f8fc7; }
+.m-b { fill: #e0b23c; }
+.m-ab { fill: #62a35c; }
+.m-part { fill: #e0b23c; stroke: #7c5f13; }
+.m-car { fill: #b4483d; }
+.m-glass { fill: #20303a; }
+.m-light { fill: #f3ecc6; }
+.m-ray { stroke: #59302d; stroke-width: 1.2; }
+.m-ray.on { stroke: #ff5a4a; }
+.m-arrow { fill: #33424a; }
+.m-valve, .m-pump { fill: #33424a; stroke: #b9c7cb; }
+.m-heater { fill: none; stroke: #55646a; stroke-width: 2.5; }
+.m-heater.on { stroke: #ff7a45; }
+.m-wheel { stroke: #b9c7cb; stroke-width: 2.4; }
+.m-dot { fill: var(--led-off); stroke: #0008; }
+.m-lamp { fill: var(--led-off); stroke: #0008; }
+.m-arrow.on, .m-dot.on, .m-valve.on, .m-pump.on { fill: var(--led); }
+.m-lamp.on { fill: var(--amber); }
+.m-pump.bad { fill: #a5322a; }
+
 #toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .15s; pointer-events: none; z-index: 60; max-width: 90vw; }
 #toast.show { opacity: 1; }
 
@@ -283,7 +333,7 @@ td.num, .mono { font-family: var(--mono); }
       <div class="panel" id="panel" role="tabpanel"></div>
     </section>
   </section>
-  <aside class="right" aria-label="Controller" id="controller"></aside>
+  <aside class="right" aria-label="Controller" id="controller"><div id="cpuBox"></div><div id="machine"></div><div id="ioBox"></div></aside>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -640,7 +690,7 @@ const module4 = (() => {
 // "sense" is a sensor (a Bool, or 0 to 1 for an analog input), and one with
 // "drive" is an output that step() reads as q[drive].
 
-const { checkTagName, parseAddress } = module3;
+const { parseAddress } = module3;
 
 const ANALOG_FULL = 27648;
 const STEP = 0.01;
@@ -911,24 +961,7 @@ function runScan(cpu, plant) {
   cpu.scan();
   if (plant) moveMachine(cpu, plant, cpu.program.cycleMs / 1000);
 }
-
-// Connects a machine to the project: wiring of the buttons, and a tag for
-// every terminal that has none.
-function useMachine(project, id) {
-  project.machine = id;
-  const def = MACHINES.find((m) => m.id === id);
-  if (!def) return;
-  for (const i of def.io) {
-    const key = keyOf(i.address);
-    if (i.wire) project.io[key] = { ...i.wire };
-    else if (i.sense) delete project.io[key];
-    if (project.tags.some((t) => t.address.toUpperCase() === i.address)) continue;
-    let name = i.name;
-    for (let n = 2; checkTagName(name, project.tags); n++) name = `${i.name} ${n}`;
-    project.tags.push({ name, type: i.type, address: i.address, comment: i.comment });
-  }
-}
-return { MACHINES, isMachine, keyOf, isSensor, Plant, moveMachine, runScan, useMachine };
+return { MACHINES, isMachine, keyOf, isSensor, Plant, moveMachine, runScan };
 })();
 
 // src/core/program.js
@@ -2659,6 +2692,7 @@ const module16 = (() => {
 // switches and lamps, and the controls for simulated time.
 
 const { ANALOG_MAX } = module10;
+const { MACHINES, isSensor, keyOf } = module4;
 const { usedTerminals } = module13;
 const { esc } = module15;
 
@@ -2673,6 +2707,10 @@ const INPUTS = bits('I', 14);
 const OUTPUTS = bits('Q', 10);
 
 const wiringOf = (project, key) => project.io[key] ?? { mode: 'switch', nc: false };
+
+// The entry of the machine for this terminal, if a sensor is connected to it.
+const wiredTo = (project) => MACHINES.find((m) => m.id === project.machine)?.io ?? [];
+const sensorAt = (project, key) => wiredTo(project).find((i) => isSensor(i) && keyOf(i.address) === key);
 
 class ControllerPanel {
   constructor(app, root) {
@@ -2711,9 +2749,11 @@ class ControllerPanel {
   rest() {
     this.pressed.clear();
     this.latched.clear();
-    for (const i of INPUTS) this.app.setInput(i.key, wiringOf(this.app.project, i.key).nc);
-    this.app.cpu.setAnalog(0, 0);
-    this.app.cpu.setAnalog(1, 0);
+    const { app } = this;
+    for (const i of INPUTS) app.setInput(i.key, wiringOf(app.project, i.key).nc);
+    app.cpu.setAnalog(0, 0);
+    app.cpu.setAnalog(1, 0);
+    app.plant?.sense(app.cpu);
   }
 
   hold(key, by) {
@@ -2771,35 +2811,39 @@ class ControllerPanel {
     const { app } = this;
     const { project } = app;
     const used = usedTerminals(project);
+    for (const i of wiredTo(project)) used.add(i.address);
     const nameOf = (address) => project.tags.find((t) => t.address === address);
     const list = (area, all) => (this.all[area] ? all : all.filter((t) => used.has(t.address)));
     const label = (t) => { const tag = nameOf(t.address); return `<span class="name" title="${esc([t.address, tag?.name, tag?.comment].filter(Boolean).join('  '))}"><code>${t.address}</code>${esc(tag?.name ?? '')}</span>`; };
     const inputs = list('I', INPUTS).map((t) => {
       const w = wiringOf(project, t.key);
       const what = nameOf(t.address)?.name ?? t.address;
+      if (sensorAt(project, t.key)) return `<div class="io out" data-io="${t.key}"><i class="led" data-led="${t.address}"></i>${label(t)}<span class="from">Machine</span></div>`;
       const control = w.mode === 'button'
         ? `<button class="press" data-press="${t.key}" aria-pressed="false" aria-label="Press ${esc(what)}" title="Hold it down. Shift+click keeps it pressed.">Press</button>`
         : `<button class="press" data-toggle="${t.key}" aria-label="Switch ${esc(what)}"></button>`;
-      return `<div class="io"><i class="led" data-led="${t.address}"></i>${label(t)}${control}<select class="wiring" data-wiring="${t.key}" title="What is connected to ${t.address}" aria-label="What is connected to ${t.address}">${WIRING.map(([mode, nc, text], i) => `<option value="${i}"${mode === w.mode && nc === w.nc ? ' selected' : ''}>${text}</option>`).join('')}</select></div>`;
+      return `<div class="io" data-io="${t.key}"><i class="led" data-led="${t.address}"></i>${label(t)}${control}<select class="wiring" data-wiring="${t.key}" title="What is connected to ${t.address}" aria-label="What is connected to ${t.address}">${WIRING.map(([mode, nc, text], i) => `<option value="${i}"${mode === w.mode && nc === w.nc ? ' selected' : ''}>${text}</option>`).join('')}</select></div>`;
     });
     const outputs = list('Q', OUTPUTS).map((t) => `<div class="io out"><i class="led" data-led="${t.address}"></i>${label(t)}<span class="mono" data-text="${t.address}"></span></div>`);
     const analog = [0, 1].filter((n) => this.all.I || used.has(`%IW${64 + n * 2}`)).map((n) => {
       const address = `%IW${64 + n * 2}`;
-      return `<div class="analog"><div><span><code>${address}</code> ${esc(nameOf(address)?.name ?? '')}</span><code data-text="${address}"></code></div><input type="range" min="0" max="${ANALOG_MAX}" value="${app.cpu.analogIn(n)}" data-analog="${n}" aria-label="${esc(nameOf(address)?.name ?? address)}"></div>`;
+      return `<div class="analog"><div><span><code>${address}</code> ${esc(nameOf(address)?.name ?? '')}</span><code data-text="${address}"></code></div><input type="range"${sensorAt(project, `W${64 + n * 2}`) ? ' disabled' : ''} min="0" max="${ANALOG_MAX}" value="${app.cpu.analogIn(n)}" data-analog="${n}" aria-label="${esc(nameOf(address)?.name ?? address)}"></div>`;
     });
     const analogOut = this.all.Q || used.has('%QW80') ? `<div class="analog"><div><span><code>%QW80</code> ${esc(nameOf('%QW80')?.name ?? '')}</span><code data-text="%QW80"></code></div><div class="meter"><i data-meter></i></div></div>` : '';
     const head = (area, title) => `<h3>${title}<button data-all="${area}">${this.all[area] ? 'Only used' : 'Show all'}</button></h3>`;
     const none = '<p class="empty">The program uses none yet.</p>';
-    this.root.innerHTML = `
+    this.root.querySelector('#cpuBox').innerHTML = `
       <div class="state"><i class="led" id="runLed"></i><span id="stateText"></span><small id="clock"></small></div>
       <div class="modes"><button data-do="runCpu" id="runButton">RUN</button><button data-do="stopCpu" id="stopButton">STOP</button><button data-do="resetMemory" title="Clears all memory, also the retentive part, and leaves the controller in STOP">Clear memory</button></div>
       <div class="steps"><button data-do="toggleHold" id="holdButton" title="Freezes the simulated time. A real controller has no such button."></button><button data-do="stepNetwork" title="Runs one network and stops there">Next network</button><button data-do="stepScan" title="Runs to the end of the scan">Whole scan</button></div>
       <div class="where" id="where" aria-live="polite"></div>
-      <div class="speed"><label for="speed">Speed</label><select id="speed">${[[10, '10 times faster'], [1, 'Real time'], [0.1, '10 times slower'], [0.02, '50 times slower']].map(([v, t]) => `<option value="${v}"${v === app.speed ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="speed"><label for="speed">Speed</label><select id="speed">${[[10, '10 times faster'], [1, 'Real time'], [0.1, '10 times slower'], [0.02, '50 times slower']].map(([v, t]) => `<option value="${v}"${v === app.speed ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
+    this.root.querySelector('#ioBox').innerHTML = `
       ${head('I', 'Inputs')}${inputs.join('')}${analog.join('') || (inputs.length ? '' : none)}
       ${head('Q', 'Outputs')}${outputs.join('')}${analogOut || (outputs.length ? '' : none)}`;
     this.leds = [...this.root.querySelectorAll('[data-led]')].map((el) => ({ el, input: el.dataset.led[1] === 'I', byte: Number(el.dataset.led[2]), bit: Number(el.dataset.led[4]) }));
     this.toggles = [...this.root.querySelectorAll('[data-toggle]')];
+    this.sliders = [...this.root.querySelectorAll('[data-analog]')];
     this.texts = [...this.root.querySelectorAll('[data-text]')];
     this.part = Object.fromEntries(['runLed', 'stateText', 'clock', 'where', 'holdButton', 'runButton', 'stopButton'].map((id) => [id, this.root.querySelector(`#${id}`)]));
     for (const key of this.pressed.keys()) this.mark(key);
@@ -2822,6 +2866,7 @@ class ControllerPanel {
       const a = el.dataset.text;
       put(el, a === '%QW80' ? String(cpu.analogOut()) : a.startsWith('%IW') ? String(cpu.analogIn(a === '%IW64' ? 0 : 1)) : cpu.output(Number(a[2]), Number(a[4])) ? 'on' : 'off');
     }
+    for (const el of this.sliders) if (el.disabled) el.value = cpu.analogIn(Number(el.dataset.analog));
     const meter = this.root.querySelector('[data-meter]');
     if (meter) meter.style.width = `${Math.max(0, Math.min(100, (cpu.analogOut() / ANALOG_MAX) * 100))}%`;
     const run = cpu.state === 'RUN';
@@ -2834,7 +2879,7 @@ class ControllerPanel {
     part.stopButton.classList.toggle('active', !run);
   }
 }
-return { INPUTS, OUTPUTS, wiringOf, ControllerPanel };
+return { INPUTS, OUTPUTS, wiringOf, sensorAt, ControllerPanel };
 })();
 
 // src/app/dock.js
@@ -3657,8 +3702,253 @@ class Editor {
 return { Editor };
 })();
 
-// src/app/palette.js
+// src/core/wiring.js
 const module20 = (() => {
+// Connects a machine to a project: the wiring of its buttons, and a tag for
+// every terminal that has none. What the machine before it brought along goes
+// away again, unless the program uses it.
+
+const { MACHINES, keyOf } = module4;
+const { checkTagName } = module3;
+const { allItems } = module5;
+
+const wiresOf = (id) => MACHINES.find((m) => m.id === id)?.io ?? [];
+
+function operandsOf(project) {
+  const used = new Set();
+  for (const { item } of allItems(project)) for (const a of Object.values(item.args ?? {})) if (a) used.add(a.toLowerCase());
+  return used;
+}
+
+function useMachine(project, id) {
+  const used = operandsOf(project);
+  if (project.machine !== id) {
+    const old = wiresOf(project.machine);
+    project.tags = project.tags.filter((t) => used.has(t.name.toLowerCase()) || !old.some((i) => i.address === t.address && i.name === t.name && i.comment === t.comment));
+    for (const i of old) if (!i.drive) delete project.io[keyOf(i.address)];
+  }
+  project.machine = id;
+  for (const i of wiresOf(id)) {
+    const key = keyOf(i.address);
+    if (i.wire) project.io[key] = { ...i.wire };
+    else if (i.sense) delete project.io[key];
+    if (project.tags.some((t) => t.address.toUpperCase() === i.address)) continue;
+    let name = i.name;
+    for (let n = 2; checkTagName(name, project.tags); n++) name = `${i.name} ${n}`;
+    project.tags.push({ name, type: i.type, address: i.address, comment: i.comment });
+  }
+}
+return { operandsOf, useMachine };
+})();
+
+// src/app/scenes.js
+const module21 = (() => {
+// The pictures of the machines. draw() gives the parts that stay, paint()
+// moves the ones that change. get(name) finds the element with data-p=name.
+
+const text = (x, y, s, more = '') => `<text x="${x}" y="${y}"${more}>${s}</text>`;
+const lamp = (name, x, y) => `<circle data-p="${name}" class="m-lamp" cx="${x}" cy="${y}" r="5"/>`;
+const mark = (name, x, y, label, end = false) => `<circle data-p="${name}" class="m-dot" cx="${x}" cy="${y}" r="3.5"/>${text(end ? x - 7 : x + 7, y + 3.5, label, end ? ' text-anchor="end"' : '')}`;
+const on = (el, yes, name = 'on') => el.classList.toggle(name, Boolean(yes));
+const set = (el, values) => { for (const [k, v] of Object.entries(values)) el.setAttribute(k, typeof v === 'number' ? v.toFixed(1) : v); };
+const say = (el, words) => { if (el.textContent !== words) el.textContent = words; };
+
+const SCENES = {
+  door: {
+    draw: () => `
+      <path class="m-wall" d="M40 20H264V172H234V52H70V172H40Z"/>
+      <clipPath id="doorway"><rect x="70" y="52" width="164" height="120"/></clipPath>
+      <rect class="m-dark" x="70" y="52" width="164" height="120"/>
+      <g data-p="car" class="m-car"><path d="M108 158v-22q0-5 5-7l9-22q2-5 8-5h44q6 0 8 5l9 22q5 2 5 7v22Z"/><path class="m-glass" d="M127 127l7-17h36l7 17Z"/><rect x="112" y="158" width="14" height="11"/><rect x="178" y="158" width="14" height="11"/><circle class="m-light" cx="120" cy="140" r="5"/><circle class="m-light" cx="184" cy="140" r="5"/></g>
+      <line data-p="ray" class="m-ray" x1="74" y1="150" x2="230" y2="150"/>
+      <g clip-path="url(#doorway)"><g data-p="leaf"><rect class="m-metal" x="70" y="52" width="164" height="120"/>${[72, 92, 112, 132, 152].map((y) => `<path class="m-line" d="M70 ${y}H234"/>`).join('')}<rect class="m-rubber" x="70" y="168" width="164" height="4"/></g></g>
+      <rect class="m-box" x="66" y="146" width="8" height="8"/><rect class="m-box" x="230" y="146" width="8" height="8"/>
+      ${lamp('light', 152, 36)}
+      <path data-p="up" class="m-arrow" d="M20 58l-9 14h6v14h6v-14h6Z"/><path data-p="down" class="m-arrow" d="M20 146l-9-14h6v-14h6v14h6Z"/>
+      ${mark('open', 272, 56, 'open')}${mark('closed', 272, 168, 'closed')}<path class="m-ground" d="M0 172H320"/>`,
+    paint(get, { state: s, q, broken }) {
+      set(get('leaf'), { transform: `translate(0 ${(-114 * s.y).toFixed(1)})` });
+      get('car').style.display = s.car ? '' : 'none';
+      on(get('ray'), !s.car);
+      on(get('light'), q.light && !broken);
+      on(get('up'), q.up && !broken);
+      on(get('down'), q.down && !broken);
+      on(get('open'), s.y >= 0.999);
+      on(get('closed'), s.y <= 0.001);
+    },
+  },
+
+  mixer: {
+    draw: () => `
+      <path class="m-pipe" d="M40 26H112V44M280 26H208V44M160 164V188H232"/>
+      <path data-p="va" class="m-valve" d="M58 18l20 16v-16l-20 16Z"/><path data-p="vb" class="m-valve" d="M242 18l20 16v-16l-20 16Z"/><path data-p="vd" class="m-valve" d="M184 180l20 16v-16l-20 16Z"/>
+      ${text(22, 30, 'A')}${text(290, 30, 'B')}
+      <rect class="m-dark" x="90" y="44" width="140" height="120"/>
+      <rect data-p="a" class="m-a" x="90" width="140"/><rect data-p="b" class="m-b" x="90" width="140"/><rect data-p="ab" class="m-ab" x="90" width="140"/>
+      <path class="m-line" d="M160 30V140"/><rect class="m-box" x="150" y="18" width="20" height="16"/><rect data-p="blade" class="m-metal" y="134" height="7"/>
+      <path data-p="heater" class="m-heater" d="M102 156l8-7 8 7 8-7 8 7 8-7 8 7M170 156l8-7 8 7 8-7 8 7 8-7 8 7"/>
+      <path class="m-shell" d="M90 40V164H230V40"/>
+      ${mark('high', 238, 56, 'high')}${mark('middle', 238, 104, 'middle')}${mark('low', 238, 158, 'low')}
+      <rect class="m-box" x="8" y="90" width="66" height="24"/><text data-p="temp" x="41" y="106" text-anchor="middle" class="m-num"></text><path class="m-line" d="M74 102H102V140"/>
+      ${lamp('lamp', 41, 140)}<text data-p="last" x="6" y="190"></text>`,
+    paint(get, { state: s, q, broken, has }, time) {
+      const h = (percent) => (Math.min(100, percent) / 100) * 120;
+      set(get('a'), { y: 164 - h(s.a), height: h(s.a) });
+      set(get('b'), { y: 164 - h(s.a + s.b), height: h(s.b) });
+      set(get('ab'), { y: 164 - h(s.a + s.b), height: h(s.a + s.b), 'fill-opacity': (s.mixed * (s.a && s.b ? 1 : 0)).toFixed(2) });
+      const width = q.stirrer && !broken ? 6 + 26 * Math.abs(Math.cos(time / 90)) : 32;
+      set(get('blade'), { x: 160 - width, width: 2 * width });
+      on(get('va'), q.valveA && !broken && !has('valveA'));
+      on(get('vb'), q.valveB && !broken);
+      on(get('vd'), q.drain && !broken);
+      on(get('heater'), q.heater && !broken);
+      on(get('lamp'), q.lamp && !broken);
+      for (const [name, at] of [['low', 5], ['middle', 50], ['high', 90]]) on(get(name), s.a + s.b >= at);
+      say(get('temp'), `${s.temperature.toFixed(1)} °C`);
+      const b = s.batches.at(-1);
+      say(get('last'), b ? `Last batch: ${Math.round(b.volume)} %, ${Math.round(b.temperature)} °C` : '');
+    },
+  },
+
+  picker: {
+    draw: () => `
+      <path class="m-rail" d="M20 22H300"/><path class="m-wall" d="M10 150H98V188H10ZM196 150H320V160H196Z"/>
+      ${[206, 228, 250, 272, 294, 314].map((x) => `<circle class="m-box" cx="${x}" cy="166" r="6"/>`).join('')}
+      <path class="m-shell" d="M2 104L36 138"/>
+      <rect data-p="waiting" class="m-part" x="42" y="126" width="24" height="24"/><rect data-p="onbelt" class="m-part" y="126" width="24" height="24"/>
+      <g data-p="arm"><rect class="m-box" x="-20" y="12" width="40" height="20"/><rect data-p="rod" class="m-metal" x="-4" y="32" width="8"/><g data-p="cup"><path class="m-rubber" d="M-11 0H11L7 -9H-7Z"/><rect data-p="held" class="m-part" x="-12" y="0" width="24" height="24"/></g></g>
+      ${mark('left', 22, 44, 'chute')}${mark('right', 298, 44, 'belt', true)}${mark('up', 134, 178, 'up')}${mark('down', 134, 192, 'down')}
+      <text data-p="done" x="150" y="150" text-anchor="middle" class="m-num"></text>${lamp('lamp', 150, 128)}`,
+    paint(get, { state: s, q, broken }) {
+      set(get('arm'), { transform: `translate(${(54 + 188 * s.x).toFixed(1)} 0)` });
+      const cup = 78 + 48 * s.z;
+      set(get('rod'), { height: cup - 41 });
+      set(get('cup'), { transform: `translate(0 ${cup.toFixed(1)})` });
+      get('held').style.display = s.held ? '' : 'none';
+      get('waiting').style.display = s.waiting ? '' : 'none';
+      get('onbelt').style.display = s.belt > 0 ? '' : 'none';
+      set(get('onbelt'), { x: 230 + (1.5 - s.belt) * 46 });
+      on(get('left'), s.x <= 0.001);
+      on(get('right'), s.x >= 0.999);
+      on(get('up'), s.z <= 0.001);
+      on(get('down'), s.z >= 0.999);
+      on(get('cup'), q.vacuum && !broken);
+      on(get('lamp'), q.lamp && !broken);
+      say(get('done'), `${s.done} ${s.done === 1 ? 'part' : 'parts'} placed`);
+    },
+  },
+
+  pumps: {
+    draw: () => `
+      <path class="m-pipe" d="M0 32H62V52"/><path data-p="stream" class="m-stream" d="M62 52V170"/>
+      <rect class="m-dark" x="36" y="50" width="196" height="122"/><rect data-p="water" class="m-a" x="36" width="196"/><path class="m-shell" d="M36 44V172H232V44"/>
+      ${[1, 2].map((n) => `<path class="m-pipe" d="M${60 + n * 48} 150V${26 - n * 8}H320"/><circle data-p="p${n}" class="m-pump" cx="${60 + n * 48}" cy="156" r="13"/><path data-p="w${n}" class="m-wheel" d="M-9 0H9M0 -9V9"/>${text(60 + n * 48, 138, n, ' text-anchor="middle"')}`).join('')}
+      ${mark('alarm', 240, 62, 'alarm')}${mark('both', 240, 80, 'both')}${mark('start', 240, 111, 'start')}${mark('stop', 240, 154, 'stop')}
+      ${lamp('lamp', 304, 60)}<text data-p="count" x="36" y="188"></text>`,
+    paint(get, { state: s, q, broken, has }, time) {
+      set(get('water'), { y: 172 - 1.22 * s.level, height: 1.22 * s.level });
+      get('stream').style.strokeWidth = `${(s.inflow / 100) * 9}px`;
+      s.running.forEach((runs, i) => {
+        const turning = runs && !broken;
+        on(get(`p${i + 1}`), turning);
+        on(get(`p${i + 1}`), has(`trip${i + 1}`), 'bad');
+        set(get(`w${i + 1}`), { transform: `translate(${60 + (i + 1) * 48} 156) rotate(${turning ? Math.round((time / 2) % 360) : 0})` });
+      });
+      for (const [name, at] of [['stop', 15], ['start', 50], ['both', 75], ['alarm', 90]]) on(get(name), s.level >= at);
+      on(get('lamp'), q.lamp && !broken);
+      say(get('count'), `Starts: pump 1 ${s.starts[0]}, pump 2 ${s.starts[1]}`);
+    },
+  },
+};
+return { SCENES };
+})();
+
+// src/app/machine.js
+const module22 = (() => {
+// The machine beside the controller: its picture, what a person can do to it,
+// and faults that can be switched on.
+
+const { MACHINES } = module4;
+const { useMachine } = module20;
+const { esc } = module15;
+const { SCENES } = module21;
+
+class MachinePanel {
+  constructor(app, root) {
+    this.app = app;
+    this.root = root;
+    this.open = {};
+    root.addEventListener('change', (e) => this.changed(e));
+    root.addEventListener('input', (e) => { if (e.target.dataset.slide) app.plant.control(e.target.dataset.slide, Number(e.target.value)); });
+    root.addEventListener('click', (e) => this.click(e));
+    root.addEventListener('toggle', (e) => { if (e.target.dataset?.fold) this.open[e.target.dataset.fold] = e.target.open; }, true);
+  }
+
+  changed(e) {
+    const { app } = this;
+    if (e.target.id === 'machineSelect') app.change((p) => useMachine(p, e.target.value));
+    if (e.target.dataset.fault) { app.plant.fail(e.target.dataset.fault, e.target.checked); app.plant.sense(app.cpu); this.showFaults(); }
+  }
+
+  click(e) {
+    const { app } = this;
+    const button = e.target.closest('button');
+    if (!button) return;
+    if (button.dataset.repair !== undefined) app.repair();
+    const id = button.dataset.control;
+    if (!id) return;
+    const why = app.plant.control(id, !app.plant.settings[id]);
+    if (why) app.toast(why);
+    app.plant.sense(app.cpu);
+    this.paint();
+  }
+
+  render() {
+    const { app, root } = this;
+    const { plant } = app;
+    const pick = `<div class="machine-head"><label for="machineSelect">Machine</label><select id="machineSelect"><option value="">None, terminals only</option>${MACHINES.map((m) => `<option value="${m.id}"${m.id === plant?.def.id ? ' selected' : ''}>${esc(m.title)}</option>`).join('')}</select></div>`;
+    this.parts = null;
+    if (!plant) { root.innerHTML = pick; return; }
+    const { def } = plant;
+    const controls = def.controls.map((c) => (c.kind === 'slider'
+      ? `<label class="slide">${esc(c.text)}<input type="range" min="0" max="100" value="${plant.settings[c.id]}" data-slide="${c.id}"></label>`
+      : `<button data-control="${c.id}"${c.kind === 'toggle' ? ' aria-pressed="false"' : ''}>${esc(c.text)}</button>`));
+    const fold = (id, title, body) => `<details data-fold="${id}"${this.open[id] ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
+    root.innerHTML = `${pick}<div class="picture"><svg viewBox="0 0 320 200" role="img" aria-label="${esc(def.title)}. ${esc(def.text)}">${SCENES[def.id].draw()}</svg><div data-broken></div></div>
+      ${controls.length ? `<div class="controls">${controls.join('')}</div>` : ''}
+      ${fold('facts', 'How this machine behaves', `<ul>${def.facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>`)}
+      ${fold('faults', 'Faults <span data-faults></span>', def.faults.map((f) => `<label class="fault"><input type="checkbox" data-fault="${f.id}"${plant.has(f.id) ? ' checked' : ''}>${esc(f.text)}</label>`).join(''))}`;
+    this.parts = Object.fromEntries([...root.querySelectorAll('[data-p]')].map((el) => [el.dataset.p, el]));
+    this.broken = null;
+    this.showFaults();
+    this.paint();
+  }
+
+  showFaults() {
+    const n = this.app.plant.faults.size;
+    this.root.querySelector('[data-faults]').textContent = n ? `(${n} on)` : '';
+  }
+
+  paint() {
+    const { plant } = this.app;
+    if (!plant || !this.parts) return;
+    SCENES[plant.def.id].paint((name) => this.parts[name], { state: plant.state, q: plant.q, broken: plant.broken, has: (f) => plant.has(f) }, performance.now());
+    if (this.broken !== plant.broken) {
+      this.broken = plant.broken;
+      this.root.querySelector('[data-broken]').innerHTML = plant.broken ? `<div class="broken" role="alert"><span>${esc(plant.broken)}</span><button data-repair>Repair</button></div>` : '';
+    }
+    for (const c of plant.def.controls) {
+      if (c.kind !== 'toggle') continue;
+      const el = this.root.querySelector(`[data-control="${c.id}"]`);
+      el.setAttribute('aria-pressed', String(Boolean(plant.settings[c.id])));
+    }
+  }
+}
+return { MachinePanel };
+})();
+
+// src/app/palette.js
+const module23 = (() => {
 // The instruction list on the left.
 
 const { GROUPS, INSTRUCTIONS } = module1;
@@ -3685,7 +3975,7 @@ return { tileIcon, drawPalette };
 })();
 
 // src/app/main.js
-const module21 = (() => {
+const module24 = (() => {
 // Ties everything together: the project with its history, the controller and
 // its clock, and the parts of the page.
 
@@ -3693,13 +3983,15 @@ const { compile } = module6;
 const { Cpu } = module10;
 const { EXAMPLES } = module12;
 const { GROUPS, INSTRUCTIONS } = module1;
+const { Plant, moveMachine, runScan } = module4;
 const { blockLabel, newFc, newProject, newStartup, programText, readProject } = module5;
 const { ControllerPanel } = module16;
 const { Dock } = module17;
 const { History } = module13;
 const { Editor } = module19;
 const { blockTitle, esc } = module15;
-const { drawPalette, tileIcon } = module20;
+const { MachinePanel } = module22;
+const { drawPalette, tileIcon } = module23;
 
 const $ = (id) => document.getElementById(id);
 const STORE = 'plc-simulator';
@@ -3726,6 +4018,8 @@ class App {
     this.editor = new Editor(this, $('editor'));
     this.dock = new Dock(this, $('tabs'), $('panel'));
     this.panel = new ControllerPanel(this, $('controller'));
+    this.machine = new MachinePanel(this, $('machine'));
+    this.plant = null;
     this.areas = { editor: $('editor'), dock: $('dock'), controller: $('controller'), blocks: $('blocks') };
   }
 
@@ -3748,6 +4042,7 @@ class App {
   refresh({ keepDock = false, keepEditor = false } = {}) {
     this.compiled = compile(this.project);
     this.text = programText(this.project);
+    if ((this.plant?.def.id ?? '') !== this.project.machine) this.placeMachine();
     if (this.cursor && !this.network(this.cursor.network)) this.cursor = null;
     if (keepEditor) this.editor.collect(); else this.draw('editor');
     if (keepDock) this.dock.renderTabs(); else this.draw('dock');
@@ -3764,7 +4059,7 @@ class App {
     this.dirty.delete(part);
     if (part === 'editor') this.editor.render();
     if (part === 'dock') this.dock.render();
-    if (part === 'controller') this.panel.render();
+    if (part === 'controller') { this.panel.render(); this.machine.render(); }
     if (part === 'blocks') this.drawBlocks();
   }
 
@@ -3779,6 +4074,7 @@ class App {
     this.editor.typing.close(false);
     this.cpu.stop();
     this.cpu = new Cpu();
+    this.plant = project.machine ? new Plant(project.machine) : null;
     this.waiting.clear();
     this.reads.clear();
     this.held = false;
@@ -3794,7 +4090,24 @@ class App {
     this.focusEditor();
   }
 
-  // ---- controller
+  // ---- controller and machine
+
+  placeMachine() {
+    this.plant = this.project.machine ? new Plant(this.project.machine) : null;
+    this.panel.rest();
+  }
+
+  repair() {
+    this.plant.reset();
+    this.plant.sense(this.cpu);
+    this.draw('controller');
+  }
+
+  // Whatever is left of the scan. The machine moves on when it is over.
+  finishScan() {
+    this.cpu.finishScan();
+    if (this.plant && this.cpu.state === 'RUN') moveMachine(this.cpu, this.plant, this.cpu.program.cycleMs / 1000);
+  }
 
   loadAndRun() {
     this.editor.typing.close(true);
@@ -3828,7 +4141,7 @@ class App {
 
   toggleHold() {
     this.held = !this.held;
-    if (!this.held) this.cpu.finishScan();
+    if (!this.held && this.cpu.work) this.finishScan();
     this.stateChanged();
   }
 
@@ -3836,13 +4149,14 @@ class App {
     if (!this.ready()) return;
     this.held = true;
     const at = this.cpu.stepNetwork();
+    if (!at && this.plant) moveMachine(this.cpu, this.plant, this.cpu.program.cycleMs / 1000);
     this.afterStep(at);
   }
 
   stepScan() {
     if (!this.ready()) return;
     this.held = true;
-    this.cpu.finishScan();
+    this.finishScan();
     this.afterStep(null);
   }
 
@@ -3871,6 +4185,7 @@ class App {
     this.editor.collect();
     this.showSync();
     this.panel.paint();
+    this.machine.paint();
     this.dock.paint();
   }
 
@@ -3902,14 +4217,17 @@ class App {
       this.debt += (Math.min(dt, 250) * this.speed) / cycleMs;
       const until = performance.now() + 12;
       while (this.debt >= 1) {
-        cpu.scan();
+        runScan(cpu, this.plant);
         this.debt--;
         if (this.waiting.size) this.settle();
         if (performance.now() > until) { this.debt = 0; break; }
       }
     }
+    // A machine does not stand still because the controller is in STOP.
+    if (cpu.state !== 'RUN' && this.plant) moveMachine(cpu, this.plant, (Math.min(dt, 250) * this.speed) / 1000);
     this.editor.paint();
     this.panel.paint();
+    this.machine.paint();
     this.dock.paint();
   }
 

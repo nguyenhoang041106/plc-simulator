@@ -5,12 +5,14 @@ import { compile } from '../core/compile.js';
 import { Cpu } from '../core/cpu.js';
 import { EXAMPLES } from '../core/examples.js';
 import { GROUPS, INSTRUCTIONS } from '../core/instructions.js';
+import { Plant, moveMachine, runScan } from '../core/machines.js';
 import { blockLabel, newFc, newProject, newStartup, programText, readProject } from '../core/program.js';
 import { ControllerPanel } from './controller.js';
 import { Dock } from './dock.js';
 import { History } from './edit.js';
 import { Editor } from './editor.js';
 import { blockTitle, esc } from './ladder.js';
+import { MachinePanel } from './machine.js';
 import { drawPalette, tileIcon } from './palette.js';
 
 const $ = (id) => document.getElementById(id);
@@ -38,6 +40,8 @@ class App {
     this.editor = new Editor(this, $('editor'));
     this.dock = new Dock(this, $('tabs'), $('panel'));
     this.panel = new ControllerPanel(this, $('controller'));
+    this.machine = new MachinePanel(this, $('machine'));
+    this.plant = null;
     this.areas = { editor: $('editor'), dock: $('dock'), controller: $('controller'), blocks: $('blocks') };
   }
 
@@ -60,6 +64,7 @@ class App {
   refresh({ keepDock = false, keepEditor = false } = {}) {
     this.compiled = compile(this.project);
     this.text = programText(this.project);
+    if ((this.plant?.def.id ?? '') !== this.project.machine) this.placeMachine();
     if (this.cursor && !this.network(this.cursor.network)) this.cursor = null;
     if (keepEditor) this.editor.collect(); else this.draw('editor');
     if (keepDock) this.dock.renderTabs(); else this.draw('dock');
@@ -76,7 +81,7 @@ class App {
     this.dirty.delete(part);
     if (part === 'editor') this.editor.render();
     if (part === 'dock') this.dock.render();
-    if (part === 'controller') this.panel.render();
+    if (part === 'controller') { this.panel.render(); this.machine.render(); }
     if (part === 'blocks') this.drawBlocks();
   }
 
@@ -91,6 +96,7 @@ class App {
     this.editor.typing.close(false);
     this.cpu.stop();
     this.cpu = new Cpu();
+    this.plant = project.machine ? new Plant(project.machine) : null;
     this.waiting.clear();
     this.reads.clear();
     this.held = false;
@@ -106,7 +112,24 @@ class App {
     this.focusEditor();
   }
 
-  // ---- controller
+  // ---- controller and machine
+
+  placeMachine() {
+    this.plant = this.project.machine ? new Plant(this.project.machine) : null;
+    this.panel.rest();
+  }
+
+  repair() {
+    this.plant.reset();
+    this.plant.sense(this.cpu);
+    this.draw('controller');
+  }
+
+  // Whatever is left of the scan. The machine moves on when it is over.
+  finishScan() {
+    this.cpu.finishScan();
+    if (this.plant && this.cpu.state === 'RUN') moveMachine(this.cpu, this.plant, this.cpu.program.cycleMs / 1000);
+  }
 
   loadAndRun() {
     this.editor.typing.close(true);
@@ -140,7 +163,7 @@ class App {
 
   toggleHold() {
     this.held = !this.held;
-    if (!this.held) this.cpu.finishScan();
+    if (!this.held && this.cpu.work) this.finishScan();
     this.stateChanged();
   }
 
@@ -148,13 +171,14 @@ class App {
     if (!this.ready()) return;
     this.held = true;
     const at = this.cpu.stepNetwork();
+    if (!at && this.plant) moveMachine(this.cpu, this.plant, this.cpu.program.cycleMs / 1000);
     this.afterStep(at);
   }
 
   stepScan() {
     if (!this.ready()) return;
     this.held = true;
-    this.cpu.finishScan();
+    this.finishScan();
     this.afterStep(null);
   }
 
@@ -183,6 +207,7 @@ class App {
     this.editor.collect();
     this.showSync();
     this.panel.paint();
+    this.machine.paint();
     this.dock.paint();
   }
 
@@ -214,14 +239,17 @@ class App {
       this.debt += (Math.min(dt, 250) * this.speed) / cycleMs;
       const until = performance.now() + 12;
       while (this.debt >= 1) {
-        cpu.scan();
+        runScan(cpu, this.plant);
         this.debt--;
         if (this.waiting.size) this.settle();
         if (performance.now() > until) { this.debt = 0; break; }
       }
     }
+    // A machine does not stand still because the controller is in STOP.
+    if (cpu.state !== 'RUN' && this.plant) moveMachine(cpu, this.plant, (Math.min(dt, 250) * this.speed) / 1000);
     this.editor.paint();
     this.panel.paint();
+    this.machine.paint();
     this.dock.paint();
   }
 

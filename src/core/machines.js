@@ -6,7 +6,7 @@
 // "sense" is a sensor (a Bool, or 0 to 1 for an analog input), and one with
 // "drive" is an output that step() reads as q[drive].
 
-import { checkTagName, parseAddress } from './operand.js';
+import { parseAddress } from './operand.js';
 
 const ANALOG_FULL = 27648;
 const STEP = 0.01;
@@ -276,21 +276,4 @@ export function moveMachine(cpu, plant, seconds) {
 export function runScan(cpu, plant) {
   cpu.scan();
   if (plant) moveMachine(cpu, plant, cpu.program.cycleMs / 1000);
-}
-
-// Connects a machine to the project: wiring of the buttons, and a tag for
-// every terminal that has none.
-export function useMachine(project, id) {
-  project.machine = id;
-  const def = MACHINES.find((m) => m.id === id);
-  if (!def) return;
-  for (const i of def.io) {
-    const key = keyOf(i.address);
-    if (i.wire) project.io[key] = { ...i.wire };
-    else if (i.sense) delete project.io[key];
-    if (project.tags.some((t) => t.address.toUpperCase() === i.address)) continue;
-    let name = i.name;
-    for (let n = 2; checkTagName(name, project.tags); n++) name = `${i.name} ${n}`;
-    project.tags.push({ name, type: i.type, address: i.address, comment: i.comment });
-  }
 }

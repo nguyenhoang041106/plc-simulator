@@ -2,6 +2,7 @@
 // switches and lamps, and the controls for simulated time.
 
 import { ANALOG_MAX } from '../core/cpu.js';
+import { MACHINES, isSensor, keyOf } from '../core/machines.js';
 import { usedTerminals } from './edit.js';
 import { esc } from './ladder.js';
 
@@ -16,6 +17,10 @@ export const INPUTS = bits('I', 14);
 export const OUTPUTS = bits('Q', 10);
 
 export const wiringOf = (project, key) => project.io[key] ?? { mode: 'switch', nc: false };
+
+// The entry of the machine for this terminal, if a sensor is connected to it.
+const wiredTo = (project) => MACHINES.find((m) => m.id === project.machine)?.io ?? [];
+export const sensorAt = (project, key) => wiredTo(project).find((i) => isSensor(i) && keyOf(i.address) === key);
 
 export class ControllerPanel {
   constructor(app, root) {
@@ -54,9 +59,11 @@ export class ControllerPanel {
   rest() {
     this.pressed.clear();
     this.latched.clear();
-    for (const i of INPUTS) this.app.setInput(i.key, wiringOf(this.app.project, i.key).nc);
-    this.app.cpu.setAnalog(0, 0);
-    this.app.cpu.setAnalog(1, 0);
+    const { app } = this;
+    for (const i of INPUTS) app.setInput(i.key, wiringOf(app.project, i.key).nc);
+    app.cpu.setAnalog(0, 0);
+    app.cpu.setAnalog(1, 0);
+    app.plant?.sense(app.cpu);
   }
 
   hold(key, by) {
@@ -114,35 +121,39 @@ export class ControllerPanel {
     const { app } = this;
     const { project } = app;
     const used = usedTerminals(project);
+    for (const i of wiredTo(project)) used.add(i.address);
     const nameOf = (address) => project.tags.find((t) => t.address === address);
     const list = (area, all) => (this.all[area] ? all : all.filter((t) => used.has(t.address)));
     const label = (t) => { const tag = nameOf(t.address); return `<span class="name" title="${esc([t.address, tag?.name, tag?.comment].filter(Boolean).join('  '))}"><code>${t.address}</code>${esc(tag?.name ?? '')}</span>`; };
     const inputs = list('I', INPUTS).map((t) => {
       const w = wiringOf(project, t.key);
       const what = nameOf(t.address)?.name ?? t.address;
+      if (sensorAt(project, t.key)) return `<div class="io out" data-io="${t.key}"><i class="led" data-led="${t.address}"></i>${label(t)}<span class="from">Machine</span></div>`;
       const control = w.mode === 'button'
         ? `<button class="press" data-press="${t.key}" aria-pressed="false" aria-label="Press ${esc(what)}" title="Hold it down. Shift+click keeps it pressed.">Press</button>`
         : `<button class="press" data-toggle="${t.key}" aria-label="Switch ${esc(what)}"></button>`;
-      return `<div class="io"><i class="led" data-led="${t.address}"></i>${label(t)}${control}<select class="wiring" data-wiring="${t.key}" title="What is connected to ${t.address}" aria-label="What is connected to ${t.address}">${WIRING.map(([mode, nc, text], i) => `<option value="${i}"${mode === w.mode && nc === w.nc ? ' selected' : ''}>${text}</option>`).join('')}</select></div>`;
+      return `<div class="io" data-io="${t.key}"><i class="led" data-led="${t.address}"></i>${label(t)}${control}<select class="wiring" data-wiring="${t.key}" title="What is connected to ${t.address}" aria-label="What is connected to ${t.address}">${WIRING.map(([mode, nc, text], i) => `<option value="${i}"${mode === w.mode && nc === w.nc ? ' selected' : ''}>${text}</option>`).join('')}</select></div>`;
     });
     const outputs = list('Q', OUTPUTS).map((t) => `<div class="io out"><i class="led" data-led="${t.address}"></i>${label(t)}<span class="mono" data-text="${t.address}"></span></div>`);
     const analog = [0, 1].filter((n) => this.all.I || used.has(`%IW${64 + n * 2}`)).map((n) => {
       const address = `%IW${64 + n * 2}`;
-      return `<div class="analog"><div><span><code>${address}</code> ${esc(nameOf(address)?.name ?? '')}</span><code data-text="${address}"></code></div><input type="range" min="0" max="${ANALOG_MAX}" value="${app.cpu.analogIn(n)}" data-analog="${n}" aria-label="${esc(nameOf(address)?.name ?? address)}"></div>`;
+      return `<div class="analog"><div><span><code>${address}</code> ${esc(nameOf(address)?.name ?? '')}</span><code data-text="${address}"></code></div><input type="range"${sensorAt(project, `W${64 + n * 2}`) ? ' disabled' : ''} min="0" max="${ANALOG_MAX}" value="${app.cpu.analogIn(n)}" data-analog="${n}" aria-label="${esc(nameOf(address)?.name ?? address)}"></div>`;
     });
     const analogOut = this.all.Q || used.has('%QW80') ? `<div class="analog"><div><span><code>%QW80</code> ${esc(nameOf('%QW80')?.name ?? '')}</span><code data-text="%QW80"></code></div><div class="meter"><i data-meter></i></div></div>` : '';
     const head = (area, title) => `<h3>${title}<button data-all="${area}">${this.all[area] ? 'Only used' : 'Show all'}</button></h3>`;
     const none = '<p class="empty">The program uses none yet.</p>';
-    this.root.innerHTML = `
+    this.root.querySelector('#cpuBox').innerHTML = `
       <div class="state"><i class="led" id="runLed"></i><span id="stateText"></span><small id="clock"></small></div>
       <div class="modes"><button data-do="runCpu" id="runButton">RUN</button><button data-do="stopCpu" id="stopButton">STOP</button><button data-do="resetMemory" title="Clears all memory, also the retentive part, and leaves the controller in STOP">Clear memory</button></div>
       <div class="steps"><button data-do="toggleHold" id="holdButton" title="Freezes the simulated time. A real controller has no such button."></button><button data-do="stepNetwork" title="Runs one network and stops there">Next network</button><button data-do="stepScan" title="Runs to the end of the scan">Whole scan</button></div>
       <div class="where" id="where" aria-live="polite"></div>
-      <div class="speed"><label for="speed">Speed</label><select id="speed">${[[10, '10 times faster'], [1, 'Real time'], [0.1, '10 times slower'], [0.02, '50 times slower']].map(([v, t]) => `<option value="${v}"${v === app.speed ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="speed"><label for="speed">Speed</label><select id="speed">${[[10, '10 times faster'], [1, 'Real time'], [0.1, '10 times slower'], [0.02, '50 times slower']].map(([v, t]) => `<option value="${v}"${v === app.speed ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
+    this.root.querySelector('#ioBox').innerHTML = `
       ${head('I', 'Inputs')}${inputs.join('')}${analog.join('') || (inputs.length ? '' : none)}
       ${head('Q', 'Outputs')}${outputs.join('')}${analogOut || (outputs.length ? '' : none)}`;
     this.leds = [...this.root.querySelectorAll('[data-led]')].map((el) => ({ el, input: el.dataset.led[1] === 'I', byte: Number(el.dataset.led[2]), bit: Number(el.dataset.led[4]) }));
     this.toggles = [...this.root.querySelectorAll('[data-toggle]')];
+    this.sliders = [...this.root.querySelectorAll('[data-analog]')];
     this.texts = [...this.root.querySelectorAll('[data-text]')];
     this.part = Object.fromEntries(['runLed', 'stateText', 'clock', 'where', 'holdButton', 'runButton', 'stopButton'].map((id) => [id, this.root.querySelector(`#${id}`)]));
     for (const key of this.pressed.keys()) this.mark(key);
@@ -165,6 +176,7 @@ export class ControllerPanel {
       const a = el.dataset.text;
       put(el, a === '%QW80' ? String(cpu.analogOut()) : a.startsWith('%IW') ? String(cpu.analogIn(a === '%IW64' ? 0 : 1)) : cpu.output(Number(a[2]), Number(a[4])) ? 'on' : 'off');
     }
+    for (const el of this.sliders) if (el.disabled) el.value = cpu.analogIn(Number(el.dataset.analog));
     const meter = this.root.querySelector('[data-meter]');
     if (meter) meter.style.width = `${Math.max(0, Math.min(100, (cpu.analogOut() / ANALOG_MAX) * 100))}%`;
     const run = cpu.state === 'RUN';
