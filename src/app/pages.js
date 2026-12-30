@@ -58,7 +58,7 @@ export const START = [
     <h2>Addresses</h2>
     <p>The letter is the area: I for inputs, Q for outputs, M for bit memory. Then comes the size, and the number of the byte.</p>
     ${table(['Address', 'Is', 'Data types'], ['<code>%M10.3</code>', 'Bit 3 of byte 10', 'Bool'], ['<code>%MB10</code>', 'Byte 10', 'Byte'], ['<code>%MW10</code>', 'Bytes 10 and 11', 'Int, Word'], ['<code>%MD10</code>', 'Bytes 10 to 13', 'DInt, DWord, Real, Time'])}
-    <p>So %MW10 and %MW11 share a byte, and writing one damages the other. Count words in twos and double words in fours. The page warns about tags that overlap.</p>
+    <p>So %MW10 and %MW11 share a byte, and writing one damages the other. Count words in twos and double words in fours. The page warns when the program writes to addresses that overlap.</p>
     <h2>Terminals of this controller</h2>
     ${table(['Address', 'Is'], ['<code>%I0.0</code> to <code>%I1.5</code>', '14 digital inputs'], ['<code>%Q0.0</code> to <code>%Q1.1</code>', '10 digital outputs'], ['<code>%IW64</code>, <code>%IW66</code>', 'Two analog inputs, 0 to 27648 for 0 to 10 V'], ['<code>%QW80</code>', 'One analog output, 0 to 27648'])}
     <h2>Data types</h2>

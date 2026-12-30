@@ -314,8 +314,8 @@ export class Editor {
       }
       if (act === 'copy') {
         const n = copyOfNetwork(networks[i]);
+        networks.splice(i + 1, 0, n); // first, so that each new name sees the ones before it
         renewInstances(p, n.rung.items);
-        networks.splice(i + 1, 0, n);
         return n;
       }
       const [n] = networks.splice(i, 1);

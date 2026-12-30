@@ -100,6 +100,17 @@ test('renaming a tag renames its uses, in any letter case', () => {
   edit.renameTag(p, 0, 'Pump main');
   assert.equal(p.tags[0].name, 'Pump main');
   assert.equal(types(p.blocks[0].networks[0]), 'Pump main Pump 2 Pump main');
+  edit.renameTag(p, 0, 'PUMP MAIN');
+  assert.equal(types(p.blocks[0].networks[0]), 'PUMP MAIN Pump 2 PUMP MAIN');
+});
+
+test('renaming one of two tags with the same name leaves the uses alone', () => {
+  const p = newProject();
+  p.tags = [{ name: 'Pump', type: 'Bool', address: '%Q0.0', comment: '' }, { name: 'pump', type: 'Bool', address: '%Q0.1', comment: '' }];
+  p.blocks[0].networks = [network([['NO', 'Pump'], ['COIL', 'pump']])];
+  edit.renameTag(p, 1, 'Pump 2');
+  assert.equal(p.tags[1].name, 'Pump 2');
+  assert.equal(types(p.blocks[0].networks[0]), 'Pump pump');
 });
 
 test('renaming a timer renames Timer.Q as well', () => {

@@ -116,7 +116,7 @@ const same = (a, b) => a.trim().replace(/^"([^"]*)"$/, '$1').toLowerCase() === b
 export function renameTag(project, index, name) {
   const old = project.tags[index].name;
   project.tags[index].name = name;
-  if (!old) return;
+  if (!old || project.tags.some((t, i) => i !== index && same(t.name, old))) return;
   for (const { item } of allItems(project)) {
     for (const key of Object.keys(item.args ?? {})) if (same(item.args[key], old)) item.args[key] = name;
   }

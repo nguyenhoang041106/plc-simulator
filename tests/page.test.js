@@ -382,6 +382,32 @@ test('the trace records signals and measures between two marks', () => {
   assert.deepEqual(p.errors, []);
 });
 
+test('a running record ends when a new program no longer has its signals', () => {
+  const p = page();
+  example(p, 'star-delta');
+  p.app.change((q) => { q.trace.signals = ['Star time.ET']; q.trace.trigger = ''; });
+  p.app.startTrace();
+  p.run(100);
+  assert.equal(p.app.tracer.running, true);
+  const { count } = p.app.tracer;
+  p.app.change((q) => { q.blocks[0].networks.splice(1, 2); });
+  p.app.loadAndRun();
+  p.run(100);
+  assert.equal(p.app.tracer.running, false);
+  assert.equal(p.app.tracer.count, count);
+  assert.deepEqual(p.errors, []);
+});
+
+test('a duplicated network gets a new name for each of its timers', () => {
+  const p = page();
+  const project = JSON.parse(JSON.stringify(p.app.project));
+  project.blocks[0].networks = [network([['NO', 'Start'], ['TON', { instance: 'Timer_1', PT: 'T#1s' }], ['TON', { instance: 'Timer_2', PT: 'T#1s' }], ['COIL', 'Motor']])];
+  p.app.open(project);
+  p.click(p.$('[data-net=copy]'));
+  const names = p.app.project.blocks[0].networks.flatMap((n) => n.rung.items).map((i) => i.instance).filter(Boolean);
+  assert.equal(names.join(' '), 'Timer_1 Timer_2 Timer_3 Timer_4');
+});
+
 // ---- exercises
 
 const openExercise = (p, id) => { p.click(p.$('[data-tab=exercises]')); p.click(p.$(`[data-exercise="${id}"]`)); };

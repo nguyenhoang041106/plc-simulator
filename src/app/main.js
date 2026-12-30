@@ -179,7 +179,10 @@ class App {
     this.cpu.stop();
     this.cpu.download(program);
     this.cpu.run();
-    if (this.tracer?.running) this.startTrace(); // the old one points into the old program
+    if (this.tracer?.running) {
+      this.tracer.stop(); // it points into the old program
+      this.startTrace();
+    }
     this.held = false;
     this.debt = 0;
     this.stateChanged();
