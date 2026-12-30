@@ -4,6 +4,8 @@ A ladder logic editor with a simulated controller, machines to control and exerc
 
 Open `plc-simulator.html` with a double-click. It starts with a running motor starter.
 
+![The mixing tank exercise running: ladder networks, the signal trace and the tank with its sensors](docs/mixing-tank.png)
+
 ## What it does
 
 - **Editor.** Place instructions with a click, by dragging or from the keyboard. Parallel branches, output branches, several networks, copy and paste, undo. Tags can be defined while typing an operand.
