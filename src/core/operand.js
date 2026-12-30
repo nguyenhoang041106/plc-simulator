@@ -8,6 +8,8 @@ export const AREAS = {
   Q: { name: 'Outputs', size: 1024 },
   M: { name: 'Bit memory', size: 8192 },
 };
+// The connections of the controller itself.
+export const TERMINAL = /^%(I0\.\d|I1\.[0-5]|Q0\.\d|Q1\.[01]|IW6[46]|QW80)$/;
 export const SIZE_BYTES = { X: 1, B: 1, W: 2, D: 4 };
 const SIZE_BITS = { X: 1, B: 8, W: 16, D: 32 };
 const SIZE_OF_TYPE = { 1: 'X', 8: 'B', 16: 'W', 32: 'D' };

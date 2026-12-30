@@ -102,6 +102,7 @@ export class ControllerPanel {
     if (button.dataset.toggle) app.setInput(button.dataset.toggle, !app.inputState(button.dataset.toggle));
     if (button.dataset.all) { this.all[button.dataset.all] = !this.all[button.dataset.all]; this.render(); }
     if (button.dataset.do) app[button.dataset.do]();
+    if (button.dataset.forces !== undefined) { app.dock.show('watch'); app.show('program'); }
   }
 
   changed(e) {
@@ -146,16 +147,18 @@ export class ControllerPanel {
       <div class="state"><i class="led" id="runLed"></i><span id="stateText"></span><small id="clock"></small></div>
       <div class="modes"><button data-do="runCpu" id="runButton">RUN</button><button data-do="stopCpu" id="stopButton">STOP</button><button data-do="resetMemory" title="Clears all memory, also the retentive part, and leaves the controller in STOP">Clear memory</button></div>
       <div class="steps"><button data-do="toggleHold" id="holdButton" title="Freezes the simulated time. A real controller has no such button."></button><button data-do="stepNetwork" title="Runs one network and stops there">Next network</button><button data-do="stepScan" title="Runs to the end of the scan">Whole scan</button></div>
+      <div id="forceNote" hidden><b>Force active</b><span></span><button data-forces title="Opens the watch table">Show</button></div>
       <div class="where" id="where" aria-live="polite"></div>
       <div class="speed"><label for="speed">Speed</label><select id="speed">${[[10, '10 times faster'], [1, 'Real time'], [0.1, '10 times slower'], [0.02, '50 times slower']].map(([v, t]) => `<option value="${v}"${v === app.speed ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
     this.root.querySelector('#ioBox').innerHTML = `
       ${head('I', 'Inputs')}${inputs.join('')}${analog.join('') || (inputs.length ? '' : none)}
       ${head('Q', 'Outputs')}${outputs.join('')}${analogOut || (outputs.length ? '' : none)}`;
     this.leds = [...this.root.querySelectorAll('[data-led]')].map((el) => ({ el, input: el.dataset.led[1] === 'I', byte: Number(el.dataset.led[2]), bit: Number(el.dataset.led[4]) }));
+    this.names = [...this.root.querySelectorAll('#ioBox code:not([data-text])')];
     this.toggles = [...this.root.querySelectorAll('[data-toggle]')];
     this.sliders = [...this.root.querySelectorAll('[data-analog]')];
     this.texts = [...this.root.querySelectorAll('[data-text]')];
-    this.part = Object.fromEntries(['runLed', 'stateText', 'clock', 'where', 'holdButton', 'runButton', 'stopButton'].map((id) => [id, this.root.querySelector(`#${id}`)]));
+    this.part = Object.fromEntries(['runLed', 'stateText', 'clock', 'where', 'holdButton', 'runButton', 'stopButton', 'forceNote'].map((id) => [id, this.root.querySelector(`#${id}`)]));
     for (const key of this.pressed.keys()) this.mark(key);
     this.paint();
   }
@@ -180,6 +183,9 @@ export class ControllerPanel {
     const meter = this.root.querySelector('[data-meter]');
     if (meter) meter.style.width = `${Math.max(0, Math.min(100, (cpu.analogOut() / ANALOG_MAX) * 100))}%`;
     const run = cpu.state === 'RUN';
+    part.forceNote.hidden = !cpu.forces.size;
+    put(part.forceNote.children[1], [...cpu.forces.keys()].join(', '));
+    for (const el of this.names) el.classList.toggle('forced', cpu.forces.has(el.textContent));
     part.runLed.classList.toggle('on', run);
     put(part.stateText, run ? (app.held ? 'RUN, held' : 'RUN') : cpu.program ? 'STOP' : 'STOP, no program');
     put(part.clock, `${(cpu.time / 1000).toFixed(2)} s, scan ${cpu.scanCount}`);

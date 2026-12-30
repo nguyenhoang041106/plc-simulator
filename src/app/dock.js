@@ -8,9 +8,12 @@ import { TYPES, formatTime, formatValue } from '../core/types.js';
 import { INPUTS, OUTPUTS } from './controller.js';
 import { defineTag, renameInstance, renameTag, selected, tidyOperand } from './edit.js';
 import { esc } from './ladder.js';
+import { TraceView } from './trace.js';
+import { WatchView } from './watch.js';
 
 const FAMILIES = [['NO', 'NC', 'P', 'N'], ['COIL', 'NCOIL', 'S', 'R'], ['P_TRIG', 'N_TRIG'], ['SR', 'RS'], ['TON', 'TOF', 'TP', 'TONR'], ['CTU', 'CTD', 'CTUD'], ['ADD', 'SUB', 'MUL', 'DIV', 'MOD']];
-const TABS = [['element', 'Element'], ['messages', 'Messages'], ['tags', 'Tags'], ['cycle', 'Scan cycle']];
+const TABS = [['element', 'Element'], ['messages', 'Messages'], ['tags', 'Tags'], ['watch', 'Watch'], ['trace', 'Trace'], ['cycle', 'Scan cycle']];
+const TALL = ['trace', 'exercises'];
 const options = (list, now) => list.map((v) => { const [value, text] = Array.isArray(v) ? v : [v, v]; return `<option value="${esc(value)}"${value === now ? ' selected' : ''}>${esc(text)}</option>`; }).join('');
 
 export class Dock {
@@ -20,6 +23,7 @@ export class Dock {
     this.panel = panel;
     this.tab = 'element';
     this.closed = false;
+    this.views = { watch: new WatchView(app, panel), trace: new TraceView(app, panel) };
     tabs.addEventListener('click', (e) => {
       const button = e.target.closest('button');
       if (button?.dataset.tab) this.show(button.dataset.tab);
@@ -27,7 +31,10 @@ export class Dock {
     });
     panel.addEventListener('click', (e) => this.click(e));
     panel.addEventListener('change', (e) => this.changed(e));
+    panel.addEventListener('keydown', (e) => this.view?.key(e));
   }
+
+  get view() { return this.views[this.tab]; }
 
   show(tab) {
     this.tab = tab;
@@ -41,6 +48,7 @@ export class Dock {
     const errors = messages.filter((m) => m.level === 'error').length;
     const count = messages.length ? ` <span class="count ${errors ? 'error' : 'warning'}">${messages.length}</span>` : '';
     this.tabs.parentElement.classList.toggle('closed', this.closed);
+    this.tabs.parentElement.classList.toggle('tall', TALL.includes(this.tab));
     this.tabs.innerHTML = `${TABS.map(([id, text]) => `<button role="tab" data-tab="${id}" aria-selected="${id === this.tab && !this.closed}">${text}${id === 'messages' ? count : ''}</button>`).join('')}<button class="fold quiet" data-fold>${this.closed ? 'Show' : 'Hide'}</button>`;
   }
 
@@ -48,7 +56,8 @@ export class Dock {
     this.renderTabs();
     // Buttons refer to the messages as shown, which may be older than the project.
     this.shown = this.app.compiled.messages;
-    this.panel.innerHTML = this[this.tab]();
+    this.panel.innerHTML = this.view ? this.view.html() : this[this.tab]();
+    this.view?.rendered();
     if (this.tab === 'tags') { this.markTags(); this.findLive(); }
     if (this.tab === 'cycle') this.paintCycle();
   }
@@ -174,6 +183,7 @@ export class Dock {
 
   paint() {
     if (this.closed) return;
+    this.view?.paint();
     if (this.tab === 'cycle') this.paintCycle();
     if (this.tab === 'tags') {
       for (const { el, ref } of this.live ?? []) {
@@ -188,6 +198,7 @@ export class Dock {
   click(e) {
     const { app } = this;
     const button = e.target.closest('button');
+    if (this.view) { this.view.click(button, e); return; }
     if (!button) return;
     const messages = this.shown;
     if (button.dataset.go) app.goTo(messages[Number(button.dataset.go)]);
@@ -214,6 +225,7 @@ export class Dock {
 
   changed(e) {
     const { app } = this;
+    if (this.view) { this.view.changed(e.target); return; }
     const { set, name, setting, tagSet } = e.target.dataset;
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     if (tagSet) {

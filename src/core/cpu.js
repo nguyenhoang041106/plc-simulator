@@ -6,12 +6,11 @@
 
 import { EXECUTE } from './execute.js';
 import { Memory } from './memory.js';
-import { AREAS, addressText, parseAddress, resolveOperand } from './operand.js';
+import { AREAS, TERMINAL, addressText, parseAddress, resolveOperand } from './operand.js';
 import { newCounter, newTimer, updateTimer } from './timers.js';
 import { convert } from './types.js';
 
 export const ANALOG_MAX = 27648;
-const TERMINAL = /^%(I0\.\d|I1\.[0-5]|Q0\.\d|Q1\.[01]|IW6[46]|QW80)$/;
 const CLOCK_PERIODS = [100, 200, 400, 500, 800, 1000, 1600, 2000];
 
 export class Cpu {
@@ -211,4 +210,6 @@ export class Cpu {
     if (ref.error) throw new Error(ref.error);
     this.write(ref, value);
   }
+
+  pokeRef(ref, value) { this.areas[ref.area].write(ref.type, ref.byte, ref.bit, value); }
 }

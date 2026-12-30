@@ -120,18 +120,25 @@ export function renameTag(project, index, name) {
   for (const { item } of allItems(project)) {
     for (const key of Object.keys(item.args ?? {})) if (same(item.args[key], old)) item.args[key] = name;
   }
+  renameWatched(project, (text) => (same(text, old) ? name : text));
+}
+
+function renameWatched(project, renamed) {
+  for (const w of project.watch) w.operand = renamed(w.operand);
+  project.trace.signals = project.trace.signals.map(renamed);
+  project.trace.trigger = renamed(project.trace.trigger);
 }
 
 export function renameInstance(project, item, name) {
   const old = item.instance;
   item.instance = name;
   if (!old || [...allItems(project)].some(({ item: i }) => i.instance && same(i.instance, old))) return;
-  for (const { item: i } of allItems(project)) {
-    for (const key of Object.keys(i.args ?? {})) {
-      const dot = i.args[key].lastIndexOf('.');
-      if (dot > 0 && same(i.args[key].slice(0, dot), old)) i.args[key] = name + i.args[key].slice(dot);
-    }
-  }
+  const renamed = (text) => {
+    const dot = text.lastIndexOf('.');
+    return dot > 0 && same(text.slice(0, dot), old) ? name + text.slice(dot) : text;
+  };
+  for (const { item: i } of allItems(project)) for (const key of Object.keys(i.args ?? {})) i.args[key] = renamed(i.args[key]);
+  renameWatched(project, renamed);
 }
 
 // Bits that are read become inputs, bits that are written outputs, as long as
@@ -262,6 +269,21 @@ export function tidyOperand(project, raw, want) {
   if (want === 'Time' && /^-?(\d+(\.\d+)?(ms|[dhms]))+$/i.test(joined)) return `T#${joined}`;
   if (/^(true|false)$/i.test(text)) return text.toUpperCase();
   return text;
+}
+
+// Everything the program names, in the order it stands there.
+export function allArgs(project) {
+  const all = new Set();
+  for (const { item } of allItems(project)) for (const a of Object.values(item.args ?? {})) if (a.trim()) all.add(a.trim());
+  return [...all];
+}
+
+// The inputs and outputs the program works with, by the names it uses.
+export function terminalNames(project) {
+  const address = (text) => parseAddress(project.tags.find((t) => same(text, t.name))?.address ?? text);
+  const names = allArgs(project).filter((a) => ['I', 'Q'].includes(address(a)?.area));
+  const place = (a) => { const at = address(a); return `${at.area}${String(at.byte).padStart(5, '0')}${at.bit ?? 0}`; };
+  return names.sort((a, b) => place(a).localeCompare(place(b)));
 }
 
 export function usedTerminals(project) {

@@ -7,9 +7,10 @@ import { EXAMPLES } from '../core/examples.js';
 import { GROUPS, INSTRUCTIONS } from '../core/instructions.js';
 import { Plant, moveMachine, runScan } from '../core/machines.js';
 import { blockLabel, newFc, newProject, newStartup, programText, readProject } from '../core/program.js';
+import { Trace } from '../core/trace.js';
 import { ControllerPanel } from './controller.js';
 import { Dock } from './dock.js';
-import { History } from './edit.js';
+import { History, terminalNames } from './edit.js';
 import { Editor } from './editor.js';
 import { blockTitle, esc } from './ladder.js';
 import { MachinePanel } from './machine.js';
@@ -42,6 +43,7 @@ class App {
     this.panel = new ControllerPanel(this, $('controller'));
     this.machine = new MachinePanel(this, $('machine'));
     this.plant = null;
+    this.tracer = null;
     this.areas = { editor: $('editor'), dock: $('dock'), controller: $('controller'), blocks: $('blocks') };
   }
 
@@ -97,6 +99,8 @@ class App {
     this.cpu.stop();
     this.cpu = new Cpu();
     this.plant = project.machine ? new Plant(project.machine) : null;
+    this.tracer = null;
+    this.dock.views.trace.reset();
     this.waiting.clear();
     this.reads.clear();
     this.held = false;
@@ -128,8 +132,21 @@ class App {
   // Whatever is left of the scan. The machine moves on when it is over.
   finishScan() {
     this.cpu.finishScan();
-    if (this.plant && this.cpu.state === 'RUN') moveMachine(this.cpu, this.plant, this.cpu.program.cycleMs / 1000);
+    this.scanOver();
   }
+
+  scanOver() {
+    if (this.cpu.state !== 'RUN') return;
+    this.tracer?.sample(this.cpu);
+    if (this.plant) moveMachine(this.cpu, this.plant, this.cpu.program.cycleMs / 1000);
+  }
+
+  startTrace() {
+    const { trace, error } = Trace.start(this.project.trace, this.project, this.cpu);
+    if (error) this.toast(error); else this.tracer = trace;
+  }
+
+  ioNames() { return terminalNames(this.project); }
 
   loadAndRun() {
     this.editor.typing.close(true);
@@ -143,6 +160,7 @@ class App {
     this.cpu.stop();
     this.cpu.download(program);
     this.cpu.run();
+    if (this.tracer?.running) this.startTrace(); // the old one points into the old program
     this.held = false;
     this.debt = 0;
     this.stateChanged();
@@ -171,7 +189,7 @@ class App {
     if (!this.ready()) return;
     this.held = true;
     const at = this.cpu.stepNetwork();
-    if (!at && this.plant) moveMachine(this.cpu, this.plant, this.cpu.program.cycleMs / 1000);
+    if (!at) this.scanOver();
     this.afterStep(at);
   }
 
@@ -240,6 +258,7 @@ class App {
       const until = performance.now() + 12;
       while (this.debt >= 1) {
         runScan(cpu, this.plant);
+        this.tracer?.sample(cpu);
         this.debt--;
         if (this.waiting.size) this.settle();
         if (performance.now() > until) { this.debt = 0; break; }
@@ -325,10 +344,14 @@ class App {
 
   save() {
     this.editor.typing.close(true);
-    const url = URL.createObjectURL(new Blob([JSON.stringify(this.project, null, 1)], { type: 'application/json' }));
+    this.download(JSON.stringify(this.project, null, 1), 'application/json', `${this.project.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'project'}.json`);
+  }
+
+  download(content, type, name) {
+    const url = URL.createObjectURL(new Blob([content], { type }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${this.project.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'project'}.json`;
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -371,6 +394,30 @@ $('blocks').addEventListener('click', (e) => {
     app.change((p) => { p.blocks = p.blocks.filter((b) => b.id !== blockDelete); });
     app.toast('The block is deleted. Undo brings it back.');
   }
+});
+
+// ---- height of the lower area
+
+const setDock = (height) => {
+  const px = height && Math.round(Math.max(90, Math.min(window.innerHeight - 260, height)));
+  $('dock').style.height = px ? `${px}px` : '';
+  remember('dock', px || '');
+  if (app.dock.tab === 'trace') app.dock.view.draw();
+};
+if (Number(recall('dock'))) setDock(Number(recall('dock')));
+$('grip').addEventListener('pointerdown', (e) => {
+  const from = e.clientY + $('dock').offsetHeight;
+  const move = (m) => setDock(from - m.clientY);
+  const end = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+  e.preventDefault();
+});
+$('grip').addEventListener('dblclick', () => setDock(0));
+$('grip').addEventListener('keydown', (e) => {
+  const by = { ArrowUp: 30, ArrowDown: -30 }[e.key];
+  if (by) { e.preventDefault(); setDock($('dock').offsetHeight + by); }
 });
 
 // ---- top bar

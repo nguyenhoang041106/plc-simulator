@@ -317,3 +317,65 @@ test('every machine can be drawn and painted', () => {
     assert.ok(!/NaN|undefined/.test(p.$('#machine').innerHTML), o);
   }
 });
+
+test('the watch table shows, changes and forces values', () => {
+  const p = page();
+  p.run(100);
+  p.click(p.$('[data-tab=watch]'));
+  p.click(p.$('[data-watch-do=fill]'));
+  const row = (name) => [...p.document.querySelectorAll('[data-watch]')].find((r) => r.querySelector('input').value === name);
+  assert.equal(row('Motor').querySelector('.live').textContent, 'FALSE');
+  p.change(row('Motor').querySelector('[data-watch-set=value]'), '1');
+  p.click(row('Motor').querySelector('[data-watch-do=force]'));
+  p.run(100);
+  assert.equal(p.app.cpu.output(0, 0), true);
+  assert.equal(p.$('#forceNote').hidden, false);
+  assert.match(p.$('#forceList').textContent, /%Q0\.0 Motor TRUE/);
+  assert.ok(row('Motor').classList.contains('forced'));
+  p.click(p.$('[data-unforce=all]'));
+  p.run(100);
+  assert.equal(p.app.cpu.output(0, 0), false);
+  assert.equal(p.$('#forceNote').hidden, true);
+  p.click(p.$('[data-watch-do=add]'));
+  p.change(p.$('[data-watch]:last-child input'), '%mw40');
+  const last = p.$('[data-watch]:last-child');
+  assert.equal(last.querySelector('input').value, '%MW40');
+  const value = last.querySelector('[data-watch-set=value]');
+  value.value = '16#2A';
+  p.key(value, 'Enter');
+  assert.equal(last.querySelector('.live').textContent, '42');
+  p.change(last.querySelector('[data-watch-set=show]'), 'bin');
+  assert.equal(last.querySelector('.live').textContent, '2#0000_0000_0010_1010');
+  p.app.undo('undo');
+  assert.deepEqual(p.errors, []);
+});
+
+test('the trace records signals and measures between two marks', () => {
+  const p = page();
+  p.run(100);
+  p.click(p.$('[data-tab=trace]'));
+  p.click(p.$('[data-trace-do=fill]'));
+  const count = p.document.querySelectorAll('.chip').length;
+  assert.equal(count, p.app.ioNames().length);
+  p.change(p.$('[data-trace=trigger]'), 'Motor');
+  p.change(p.$('[data-trace=seconds]'), '1');
+  p.click(p.$('[data-trace-do=record]'));
+  p.run(500);
+  assert.match(p.$('#traceState').textContent, /Waiting/);
+  p.pointer(p.$('[data-press="0.0"]'), 'pointerdown');
+  p.run(1000);
+  assert.equal(p.$('[data-trace-do=record]').textContent, 'Record');
+  assert.equal(p.document.querySelectorAll('.chart .line').length, count);
+  assert.ok(p.$('.chart .trigger'));
+  const { times } = p.app.tracer.data();
+  const { trace } = p.app.dock.views;
+  trace.setMark(times[10]);
+  trace.setMark(times[60]);
+  assert.match(p.$('#traceState').textContent, /A to B: 500 ms, 50 scans/);
+  p.click(p.$('[data-trace-do=in]'));
+  p.click(p.$('[data-trace-do=left]'));
+  p.click(p.$('[data-trace-do=all]'));
+  p.key(p.$('#chart'), 'ArrowLeft');
+  p.key(p.$('#chart'), 'Escape');
+  assert.deepEqual(p.errors, []);
+});
