@@ -48,6 +48,13 @@ The checks run on a controller and a machine of their own, much faster than real
 
 Data types: Bool, Byte, Word, DWord, Int, DInt, Real, Time. The controller has 14 digital inputs, 10 digital outputs, two analog inputs and one analog output.
 
+## What was checked
+
+- 304 tests cover the controller, the machines, the exercises, the guide, the editing commands and the built page.
+- The solution of every exercise passes its own checks, typical wrong programs fail with the right reason, and every machine can be broken in the ways it says.
+- All guide pages, examples, machines and exercises were opened in Chromium, light and dark, wide and narrow.
+- It was not compared with TIA Portal, PLCSIM or a real controller, and not tried in Firefox, Safari or on a phone. [PROGRESS.md](PROGRESS.md) has the full list.
+
 ## Limits
 
 This is a simulator for learning. It does not replace TIA Portal or work with a real controller, and it cannot open or write TIA Portal projects. The names, menus and shortcuts here are its own. The machines are simple models with invented times and sizes.
